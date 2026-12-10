@@ -225,8 +225,13 @@ select {
   border-color: var(--hairline-strong);
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   transform: translateY(1px) scale(0.985);
+}
+
+.btn:disabled {
+  opacity: 0.38;
+  cursor: default;
 }
 
 .btn--primary {
@@ -930,6 +935,115 @@ select {
 
 .tile-group:hover .tile-eject {
   opacity: 1;
+}
+
+/* ==================== FLOATING ZOOM DOCK ==================== */
+.zoom-dock {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-md);
+  box-shadow: 0 6px 20px rgba(22, 22, 20, 0.1), 0 1px 3px rgba(22, 22, 20, 0.06);
+  z-index: 22;
+}
+
+.zoom-dock .btn {
+  height: 26px;
+  border: none;
+  background: transparent;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.zoom-dock .btn:hover {
+  background: var(--surface-hover);
+}
+
+.zoom-readout {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  min-width: 44px;
+  text-align: center;
+}
+
+/* ==================== KEYBOARD SHORTCUTS SHEET ==================== */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 22, 20, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 60;
+  animation: fadeIn 140ms var(--ease-ui);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sheet-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-lg);
+  box-shadow: 0 24px 60px rgba(22, 22, 20, 0.22);
+  overflow: hidden;
+  animation: popoverIn 180ms var(--ease-out);
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sheet-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sheet-body {
+  padding: 8px 16px 14px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.shortcut-row:last-child {
+  border-bottom: none;
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 4px;
+  padding: 2px 6px;
 }
 
 /* ==================== REDUCED MOTION ==================== */

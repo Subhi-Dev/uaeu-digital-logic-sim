@@ -3,14 +3,19 @@ import {
   Activity,
   ChevronDown,
   Download,
+  HelpCircle,
   PanelLeft,
   Pause,
   Play,
+  Redo2,
   RotateCcw,
   SlidersHorizontal,
   StepForward,
   Trash2,
+  Undo2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { LAB_PRESETS, type SwitchConflictMode } from '../engine';
 
@@ -20,12 +25,19 @@ interface ToolbarProps {
   conflictMode: SwitchConflictMode;
   caseOpen: boolean;
   traceOpen: boolean;
+  soundEnabled: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
   wireCount: number;
   onSelectPreset: (presetId: string) => void;
   onToggleRun: () => void;
   onStepOnce: () => void;
   onResetState: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onToggleConflictMode: () => void;
+  onToggleSound: () => void;
+  onOpenShortcuts: () => void;
   onSaveJson: () => void;
   onLoadJson: (file: File) => void;
   onClearWires: () => void;
@@ -39,12 +51,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   conflictMode,
   caseOpen,
   traceOpen,
+  soundEnabled,
+  canUndo,
+  canRedo,
   wireCount,
   onSelectPreset,
   onToggleRun,
   onStepOnce,
   onResetState,
+  onUndo,
+  onRedo,
   onToggleConflictMode,
+  onToggleSound,
+  onOpenShortcuts,
   onSaveJson,
   onLoadJson,
   onClearWires,
@@ -55,7 +74,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const popoverRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Close bench menu on outside click or Escape
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -76,7 +94,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
   return (
     <header className="topbar">
-      {/* Left: Quiet wordmark + Preset switcher */}
+      {/* Left: Case toggle, quiet wordmark, preset selector */}
       <div className="topbar-left">
         <button
           type="button"
@@ -114,7 +132,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </div>
       </div>
 
-      {/* Center: One primary action (Run/Pause) + secondary transport */}
+      {/* Center: Primary Run/Pause + segmented Step/Reset + Undo/Redo */}
       <div className="topbar-center">
         <button
           type="button"
@@ -136,9 +154,34 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             Reset
           </button>
         </div>
+
+        <div className="segmented" role="group" aria-label="Undo and redo">
+          <button
+            type="button"
+            className="btn btn--icon"
+            style={{ width: 28, height: 26 }}
+            disabled={!canUndo}
+            onClick={onUndo}
+            aria-label="Undo"
+            title="Undo (Cmd/Ctrl+Z)"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            type="button"
+            className="btn btn--icon"
+            style={{ width: 28, height: 26 }}
+            disabled={!canRedo}
+            onClick={onRedo}
+            aria-label="Redo"
+            title="Redo (Cmd/Ctrl+Shift+Z)"
+          >
+            <Redo2 size={14} />
+          </button>
+        </div>
       </div>
 
-      {/* Right: Trace toggle + origin-aware Bench options popover */}
+      {/* Right: Trace toggle + Bench popover + Help */}
       <div className="topbar-right">
         <button
           type="button"
@@ -165,17 +208,27 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {menuOpen && (
             <div className="popover-panel" role="menu">
               <div className="popover-section">
-                <span className="popover-label">Input switch behavior</span>
+                <span className="popover-label">Workbench preferences</span>
                 <button
                   type="button"
                   className="popover-row"
                   role="menuitem"
-                  onClick={() => {
-                    onToggleConflictMode();
-                  }}
+                  onClick={onToggleConflictMode}
                 >
                   <span>{conflictMode === 'override' ? 'Wire overrides switch' : 'Flag bus conflict (X)'}</span>
-                  <span className="popover-row-sub">Switch</span>
+                  <span className="popover-row-sub">Toggle</span>
+                </button>
+                <button
+                  type="button"
+                  className="popover-row"
+                  role="menuitem"
+                  onClick={onToggleSound}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                    Tactile sound
+                  </span>
+                  <span className="popover-row-sub">{soundEnabled ? 'On' : 'Off'}</span>
                 </button>
               </div>
 
@@ -230,6 +283,16 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          className="btn btn--icon"
+          onClick={onOpenShortcuts}
+          aria-label="Keyboard shortcuts and lab guide"
+          title="Keyboard shortcuts (?)"
+        >
+          <HelpCircle size={15} />
+        </button>
 
         <input
           ref={fileInputRef}

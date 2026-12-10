@@ -25,6 +25,7 @@ interface ModuleTileProps {
   conflictMode: SwitchConflictMode;
   activeWireStart: { instanceId: string; pinId: string } | null;
   tracedPins: Set<string>;
+  highlightedNetPins?: Set<string>;
   isDragging?: boolean;
   onStartDrag: (e: React.PointerEvent, instanceId: string) => void;
   onPinClick: (e: React.MouseEvent, instanceId: string, pinId: string) => void;
@@ -33,7 +34,7 @@ interface ModuleTileProps {
   onChangeClockHz: (instanceId: string, hz: ClockFrequencyHz) => void;
   onManualStep: () => void;
   onRemoveModule: (instanceId: string) => void;
-  onHoverPin: (info: string | null) => void;
+  onHoverPin: (info: string | null, hoveredPinKey?: string | null) => void;
 }
 
 const DIAL_TABLE: Array<{ pos: number; hz: ClockFrequencyHz; label: string }> = [
@@ -345,6 +346,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
   conflictMode,
   activeWireStart,
   tracedPins,
+  highlightedNetPins,
   isDragging = false,
   onStartDrag,
   onPinClick,
@@ -543,9 +545,14 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
         strokeWidth={0.85}
       />
 
-      {/* Top & Bottom Magnetic Contact Tabs (+ IN - / + OUT -) */}
+      {/* Top & Bottom Magnetic Contact Tabs (+ IN - / + OUT -) with macro pogo-pin & magnet detail (4723.jpg) */}
       <g pointerEvents="none">
-        <rect x={68} y={6} width={44} height={10.5} rx={2} fill="#16171a" />
+        <rect x={68} y={5.5} width={44} height={11} rx={2} fill="#16171a" />
+        {/* Tiny recessed magnetic pogo pins at very top edge */}
+        <circle cx={81} cy={2.6} r={1.6} fill="#64748b" stroke="#0f1012" strokeWidth={0.4} />
+        <circle cx={99} cy={2.6} r={1.6} fill="#64748b" stroke="#0f1012" strokeWidth={0.4} />
+        <circle cx={88} cy={2.6} r={0.9} fill="#eab308" />
+        <circle cx={92} cy={2.6} r={0.9} fill="#eab308" />
         <text x={75} y={13.5} textAnchor="middle" fontSize={7} fontWeight={800} fill="#ffffff">
           +
         </text>
@@ -556,7 +563,12 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
           −
         </text>
 
-        <rect x={68} y={TILE_H - 16.5} width={44} height={10.5} rx={2} fill="#16171a" />
+        <rect x={68} y={TILE_H - 16.5} width={44} height={11} rx={2} fill="#16171a" />
+        {/* Tiny recessed magnetic pogo pins at very bottom edge */}
+        <circle cx={81} cy={TILE_H - 2.6} r={1.6} fill="#64748b" stroke="#0f1012" strokeWidth={0.4} />
+        <circle cx={99} cy={TILE_H - 2.6} r={1.6} fill="#64748b" stroke="#0f1012" strokeWidth={0.4} />
+        <circle cx={88} cy={TILE_H - 2.6} r={0.9} fill="#eab308" />
+        <circle cx={92} cy={TILE_H - 2.6} r={0.9} fill="#eab308" />
         <text x={75} y={TILE_H - 9} textAnchor="middle" fontSize={7} fontWeight={800} fill="#ffffff">
           +
         </text>
@@ -1432,6 +1444,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
         const isWired = wiredPins.has(pk);
         const isStart = activeWireStart?.instanceId === mod.instanceId && activeWireStart?.pinId === pin.id;
         const isTraced = tracedPins.has(pk);
+        const isNetHighlighted = highlightedNetPins?.has(pk) ?? false;
         const swVal = (mod.switches[pin.id] ?? pin.defaultSwitch ?? 0) as 0 | 1;
         const swOverridden = Boolean(pin.hasSwitch && isWired && conflictMode === 'override');
         const swConflict = Boolean(pin.hasSwitch && isWired && conflictMode === 'conflict' && level === 'X');
@@ -1520,19 +1533,20 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
                   `${spec.code} (${mod.instanceId}) · ${pin.inverted ? '/' : ''}${pin.label} [${pin.dir.toUpperCase()}] = ${
                     powered ? String(level ?? 'Z') : 'UNPOWERED'
                   }  (Click to wire · Alt+Click to probe)`,
+                  pk,
                 )
               }
-              onMouseLeave={() => onHoverPin(null)}
+              onMouseLeave={() => onHoverPin(null, null)}
             >
-              {(isStart || isTraced) && (
+              {(isStart || isTraced || isNetHighlighted) && (
                 <circle
                   cx={pin.x}
                   cy={pin.y}
                   r={10}
                   fill="none"
-                  stroke={isStart ? '#f59e0b' : '#0284c7'}
-                  strokeWidth={1.8}
-                  strokeDasharray={isStart ? 'none' : '3 2'}
+                  stroke={isStart ? '#f59e0b' : isNetHighlighted ? '#38bdf8' : '#0284c7'}
+                  strokeWidth={isNetHighlighted ? 2.1 : 1.8}
+                  strokeDasharray={isStart || isNetHighlighted ? 'none' : '3 2'}
                 />
               )}
               <circle
