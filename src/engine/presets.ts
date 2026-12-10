@@ -13,8 +13,8 @@ export interface LabPreset {
 export const LAB_PRESETS: LabPreset[] = [
   {
     id: 'img4448-bcd-demo',
-    name: '1. IMG_4448.mov — 2 Hz BCD Counter',
-    subtitle: '8-module UAEU board · 0 → B6 → 6 counting 00–09',
+    name: '1. 2 Hz BCD Counter (Lab Demo)',
+    subtitle: '8-module magnetic board · 0 → B6 → 6 counting 00–09',
     description:
       'Exact recreation of the IMG_4448.mov demonstration: all 8 modules magnetically powered from red Module 0 at 2 Hz, driving B6 (74HC160D) into Dual 7-Segment Module 6 (00 to 09) and 8-Bit LED Probe 10. Press P0 on A9 for async clear.',
     circuit: {

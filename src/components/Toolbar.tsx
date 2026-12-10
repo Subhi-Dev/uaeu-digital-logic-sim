@@ -1,43 +1,30 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  AlertTriangle,
-  Briefcase,
-  CheckCircle2,
+  ChevronDown,
   Download,
-  Eye,
-  EyeOff,
+  PanelLeft,
   Pause,
   Play,
   RotateCcw,
-  ShieldAlert,
+  SlidersHorizontal,
   StepForward,
   Trash2,
   Upload,
 } from 'lucide-react';
-import {
-  LAB_PRESETS,
-  type SimulationSnapshot,
-  type SwitchConflictMode,
-  type WireColor,
-} from '../engine';
-import { WIRE_HEX } from './WireLayer';
+import { LAB_PRESETS, type SwitchConflictMode } from '../engine';
 
 interface ToolbarProps {
   activePresetId: string;
   running: boolean;
-  activeWireColor: WireColor;
-  dimWires: boolean;
   conflictMode: SwitchConflictMode;
   caseOpen: boolean;
   traceOpen: boolean;
-  snapshot: SimulationSnapshot;
+  wireCount: number;
   onSelectPreset: (presetId: string) => void;
   onToggleRun: () => void;
   onStepOnce: () => void;
   onResetState: () => void;
-  onChangeWireColor: (color: WireColor) => void;
-  onToggleDimWires: () => void;
   onToggleConflictMode: () => void;
   onSaveJson: () => void;
   onLoadJson: (file: File) => void;
@@ -46,23 +33,17 @@ interface ToolbarProps {
   onToggleTrace: () => void;
 }
 
-const WIRE_COLORS: WireColor[] = ['yellow', 'green', 'blue', 'red'];
-
 export const Toolbar: React.FC<ToolbarProps> = ({
   activePresetId,
   running,
-  activeWireColor,
-  dimWires,
   conflictMode,
   caseOpen,
   traceOpen,
-  snapshot,
+  wireCount,
   onSelectPreset,
   onToggleRun,
   onStepOnce,
   onResetState,
-  onChangeWireColor,
-  onToggleDimWires,
   onToggleConflictMode,
   onSaveJson,
   onLoadJson,
@@ -71,156 +52,185 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onToggleTrace,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const conflictCount = snapshot.conflicts.length;
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close bench menu on outside click or Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
-    <header className="toolbar">
-      {/* Brand */}
-      <div className="toolbar-brand">
-        <div className="brand-badge">UAEU</div>
-        <div className="brand-text">
-          <span className="brand-title">Digital Logic Design Lab</span>
-          <span className="brand-sub">Tactile 19-Module Magnetic Kit</span>
+    <header className="topbar">
+      {/* Left: Quiet wordmark + Preset switcher */}
+      <div className="topbar-left">
+        <button
+          type="button"
+          className={`btn btn--icon ${caseOpen ? 'btn--active' : ''}`}
+          onClick={onToggleCase}
+          aria-expanded={caseOpen}
+          aria-label="Toggle module kit drawer"
+          title="Toggle module kit drawer"
+        >
+          <PanelLeft size={15} />
+        </button>
+
+        <div className="brand-mark">
+          <span className="brand-square" aria-hidden="true" />
+          <span className="brand-name">UAEU Logic Lab</span>
+        </div>
+
+        <span className="topbar-sep" aria-hidden="true" />
+
+        <div className="preset-select-wrap">
+          <select
+            className="preset-select"
+            value={activePresetId}
+            onChange={(e) => onSelectPreset(e.target.value)}
+            aria-label="Select starter lab preset"
+          >
+            {LAB_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+            {activePresetId === 'custom' && <option value="custom">Custom circuit</option>}
+          </select>
+          <ChevronDown size={14} className="preset-chevron" aria-hidden="true" />
         </div>
       </div>
 
-      {/* Case drawer toggle + Lab Presets */}
-      <div className="toolbar-group">
+      {/* Center: One primary action (Run/Pause) + secondary transport */}
+      <div className="topbar-center">
         <button
           type="button"
-          className={`tb-btn ${caseOpen ? 'active-blue' : ''}`}
-          onClick={onToggleCase}
-          title="Toggle Aluminum Carrying Case"
-        >
-          <Briefcase size={14} />
-          Case
-        </button>
-
-        <select
-          className="tb-select"
-          value={activePresetId}
-          onChange={(e) => onSelectPreset(e.target.value)}
-          aria-label="Starter Lab Presets"
-        >
-          {LAB_PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-          {activePresetId === 'custom' && <option value="custom">Custom Workbench</option>}
-        </select>
-      </div>
-
-      {/* Simulation Playback */}
-      <div className="toolbar-group">
-        <button
-          type="button"
-          className={`tb-btn ${running ? 'active' : ''}`}
+          className="btn btn--primary"
           onClick={onToggleRun}
-          title="Play / Pause Clock (Space)"
+          title="Run or pause clock (Space)"
         >
           {running ? <Pause size={14} /> : <Play size={14} />}
           {running ? 'Pause' : 'Run'}
         </button>
 
-        <button
-          type="button"
-          className="tb-btn"
-          onClick={onStepOnce}
-          title="Step 1 Full Clock Cycle (S)"
-        >
-          <StepForward size={14} />
-          Step 1×
-        </button>
-
-        <button
-          type="button"
-          className="tb-btn"
-          onClick={onResetState}
-          title="Reset Sequential State & Trace"
-        >
-          <RotateCcw size={14} />
-        </button>
+        <div className="segmented" role="group" aria-label="Clock stepping controls">
+          <button type="button" className="btn" onClick={onStepOnce} title="Advance one full clock cycle (S)">
+            <StepForward size={14} />
+            Step
+          </button>
+          <button type="button" className="btn" onClick={onResetState} title="Reset counters and flip-flops">
+            <RotateCcw size={13} />
+            Reset
+          </button>
+        </div>
       </div>
 
-      {/* Jumper Wire Controls */}
-      <div className="toolbar-group">
-        <div className="wire-swatches" role="radiogroup" aria-label="Jumper wire color">
-          {WIRE_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`wire-swatch ${activeWireColor === c ? 'selected' : ''}`}
-              style={{ background: WIRE_HEX[c].main }}
-              onClick={() => onChangeWireColor(c)}
-              title={`Wire color: ${c}`}
-              aria-label={`Select ${c} wire`}
-            />
-          ))}
+      {/* Right: Trace toggle + origin-aware Bench options popover */}
+      <div className="topbar-right">
+        <button
+          type="button"
+          className={`btn ${traceOpen ? 'btn--active' : ''}`}
+          onClick={onToggleTrace}
+          aria-expanded={traceOpen}
+        >
+          <Activity size={14} />
+          Trace
+        </button>
+
+        <div className="popover-anchor" ref={popoverRef}>
+          <button
+            type="button"
+            className={`btn ${menuOpen ? 'btn--active' : ''}`}
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+          >
+            <SlidersHorizontal size={14} />
+            Bench
+          </button>
+
+          {menuOpen && (
+            <div className="popover-panel" role="menu">
+              <div className="popover-section">
+                <span className="popover-label">Input switch behavior</span>
+                <button
+                  type="button"
+                  className="popover-row"
+                  role="menuitem"
+                  onClick={() => {
+                    onToggleConflictMode();
+                  }}
+                >
+                  <span>{conflictMode === 'override' ? 'Wire overrides switch' : 'Flag bus conflict (X)'}</span>
+                  <span className="popover-row-sub">Switch</span>
+                </button>
+              </div>
+
+              <div className="popover-section">
+                <span className="popover-label">Circuit file</span>
+                <button
+                  type="button"
+                  className="popover-row"
+                  role="menuitem"
+                  onClick={() => {
+                    onSaveJson();
+                    setMenuOpen(false);
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Download size={14} /> Export JSON
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="popover-row"
+                  role="menuitem"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    setMenuOpen(false);
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Upload size={14} /> Import JSON
+                  </span>
+                </button>
+              </div>
+
+              <div className="popover-section">
+                <button
+                  type="button"
+                  className="popover-row"
+                  role="menuitem"
+                  style={{ color: wireCount > 0 ? 'var(--sig-danger)' : 'var(--ink-muted)' }}
+                  disabled={wireCount === 0}
+                  onClick={() => {
+                    onClearWires();
+                    setMenuOpen(false);
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Trash2 size={14} /> Unplug all wires
+                  </span>
+                  <span className="popover-row-sub tabular">{wireCount}</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        <button
-          type="button"
-          className={`tb-btn ${dimWires ? 'active-blue' : ''}`}
-          onClick={onToggleDimWires}
-          title="Dim jumper wires to inspect PCB switches underneath (D)"
-        >
-          {dimWires ? <EyeOff size={14} /> : <Eye size={14} />}
-          Dim Wires
-        </button>
-
-        <button
-          type="button"
-          className="tb-btn danger"
-          onClick={onClearWires}
-          title="Unplug all jumper wires"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-
-      {/* Switch Override vs Bus Conflict Mode */}
-      <div className="toolbar-group">
-        <button
-          type="button"
-          className={`tb-btn ${conflictMode === 'conflict' ? 'active-amber' : ''}`}
-          onClick={onToggleConflictMode}
-          title="Toggle whether plugged jumper wires override local input slide switches or flag a bus conflict (X) when they differ"
-        >
-          <ShieldAlert size={14} />
-          {conflictMode === 'override' ? 'Wire Overrides SW' : 'SW Conflict Mode'}
-        </button>
-
-        {snapshot.oscillating ? (
-          <span className="status-pill osc" title="Combinational feedback loop did not settle within 64 steps">
-            <AlertTriangle size={12} /> OSC (64)
-          </span>
-        ) : conflictCount > 0 ? (
-          <span className="status-pill conflict" title={snapshot.conflicts[0]?.reason}>
-            <AlertTriangle size={12} /> {conflictCount} Bus X
-          </span>
-        ) : (
-          <span className="status-pill ok" title={`${snapshot.poweredModules.size} modules receiving 5V magnetic rail`}>
-            <CheckCircle2 size={12} /> {snapshot.poweredModules.size} Powered
-          </span>
-        )}
-      </div>
-
-      {/* Save/Load JSON & Trace Strip */}
-      <div className="toolbar-group">
-        <button type="button" className="tb-btn" onClick={onSaveJson} title="Save circuit to JSON">
-          <Download size={14} />
-          Save
-        </button>
-        <button
-          type="button"
-          className="tb-btn"
-          onClick={() => fileInputRef.current?.click()}
-          title="Load circuit from JSON"
-        >
-          <Upload size={14} />
-          Load
-        </button>
         <input
           ref={fileInputRef}
           type="file"
@@ -234,15 +244,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             }
           }}
         />
-        <button
-          type="button"
-          className={`tb-btn ${traceOpen ? 'active-blue' : ''}`}
-          onClick={onToggleTrace}
-          title="Toggle Signal Trace Strip"
-        >
-          <Activity size={14} />
-          Trace
-        </button>
       </div>
     </header>
   );

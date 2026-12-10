@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import {
   advanceSimulationTime,
   createInitialRuntime,
@@ -20,15 +21,17 @@ import { KitCaseDrawer } from './components/KitCaseDrawer';
 import { ModuleTile, TILE_SIZE } from './components/ModuleTile';
 import { Toolbar } from './components/Toolbar';
 import { TraceStrip } from './components/TraceStrip';
-import { WireLayer } from './components/WireLayer';
+import { WIRE_HEX, WireLayer } from './components/WireLayer';
 
 const BOARD_COLS = 6;
 const BOARD_ROWS = 3;
 const CELL_GAP = 6;
-const BOARD_PADDING = 18;
+const BOARD_PADDING = 16;
 
 const SVG_WIDTH = BOARD_PADDING * 2 + BOARD_COLS * TILE_SIZE + (BOARD_COLS - 1) * CELL_GAP;
 const SVG_HEIGHT = BOARD_PADDING * 2 + BOARD_ROWS * TILE_SIZE + (BOARD_ROWS - 1) * CELL_GAP;
+
+const WIRE_COLORS: WireColor[] = ['yellow', 'green', 'blue', 'red'];
 
 function clonePresetCircuit(presetId: string): { circuit: CircuitState; tracePins: string[] } {
   const preset = LAB_PRESETS.find((p) => p.id === presetId) ?? LAB_PRESETS[0];
@@ -54,6 +57,10 @@ function coordsToCell(x: number, y: number): { col: number; row: number } {
   };
 }
 
+function formatClockRate(hz: number): string {
+  return hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`;
+}
+
 export const App: React.FC = () => {
   const initial = useMemo(() => clonePresetCircuit(LAB_PRESETS[0].id), []);
 
@@ -64,14 +71,13 @@ export const App: React.FC = () => {
   const [activeWireColor, setActiveWireColor] = useState<WireColor>('yellow');
   const [dimWires, setDimWires] = useState<boolean>(false);
   const [caseOpen, setCaseOpen] = useState<boolean>(true);
-  const [traceOpen, setTraceOpen] = useState<boolean>(true);
+  const [traceOpen, setTraceOpen] = useState<boolean>(false);
 
   const [activeWireStart, setActiveWireStart] = useState<{ instanceId: string; pinId: string } | null>(null);
   const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
   const [hoverInfo, setHoverInfo] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Tile drag state on magnetic whiteboard
   const [draggingTile, setDraggingTile] = useState<{
     instanceId: string;
     offsetX: number;
@@ -104,7 +110,6 @@ export const App: React.FC = () => {
     }, 2800);
   }, []);
 
-  // Re-evaluate immediately when circuit topology or switch states change
   const recomputeNow = useCallback((nextCircuit: CircuitState, resetRuntime = false, customTrace?: string[]) => {
     const baseRuntime = resetRuntime ? createInitialRuntime() : runtimeRef.current;
     const snap = evaluateCircuit(nextCircuit, baseRuntime, {
@@ -115,7 +120,6 @@ export const App: React.FC = () => {
     setSnapshot(snap);
   }, []);
 
-  // 60 FPS high-frequency clock batching animation loop
   useEffect(() => {
     if (!running) return;
     let rafId = 0;
@@ -142,7 +146,6 @@ export const App: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, [running]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -164,7 +167,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Helper to convert client pointer event into SVG board coordinates
   const clientToSvg = useCallback((clientX: number, clientY: number): { x: number; y: number } | null => {
     const svg = svgRef.current;
     if (!svg) return null;
@@ -177,7 +179,6 @@ export const App: React.FC = () => {
     return { x: mapped.x, y: mapped.y };
   }, []);
 
-  // Wired pins set & traced pins set for ModuleTile rendering
   const wiredPins = useMemo(() => {
     const s = new Set<string>();
     for (const w of circuit.wires) {
@@ -189,7 +190,6 @@ export const App: React.FC = () => {
 
   const tracedPinSet = useMemo(() => new Set(tracePins), [tracePins]);
 
-  // Preset loader
   const handleSelectPreset = useCallback(
     (presetId: string) => {
       if (presetId === 'custom') return;
@@ -203,7 +203,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Manual step 1x
   const handleStepOnce = useCallback(() => {
     setRunning(false);
     const snap = stepClockFullCycle(circuitRef.current, runtimeRef.current, tracePinsRef.current);
@@ -211,13 +210,11 @@ export const App: React.FC = () => {
     setSnapshot(snap);
   }, []);
 
-  // Reset sequential state
   const handleResetState = useCallback(() => {
     recomputeNow(circuitRef.current, true);
-    showToast('Sequential state & signal trace reset');
+    showToast('Sequential state and trace reset');
   }, [recomputeNow, showToast]);
 
-  // Toggle local switch (or Module 0 POWER / A9 switches)
   const handleToggleSwitch = useCallback(
     (instanceId: string, switchKey: string) => {
       setCircuit((prev) => {
@@ -242,7 +239,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Momentary pushbuttons on A9
   const handleSetButton = useCallback(
     (instanceId: string, buttonKey: string, pressed: boolean) => {
       setCircuit((prev) => {
@@ -267,7 +263,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Module 0 clock Hz selector
   const handleChangeClockHz = useCallback(
     (instanceId: string, hz: ClockFrequencyHz) => {
       setCircuit((prev) => {
@@ -282,7 +277,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Toggle wire-overrides-switch vs bus-conflict mode
   const handleToggleConflictMode = useCallback(() => {
     setCircuit((prev) => {
       const next: CircuitState = {
@@ -294,12 +288,12 @@ export const App: React.FC = () => {
     });
   }, [recomputeNow]);
 
-  // Jack click: start wire, finish wire, or Alt+Click to toggle trace probe
   const handlePinClick = useCallback(
     (e: React.MouseEvent, instanceId: string, pinId: string) => {
       const pk = pinKey(instanceId, pinId);
       if (e.altKey) {
         setTracePins((prev) => (prev.includes(pk) ? prev.filter((x) => x !== pk) : [...prev, pk]));
+        setTraceOpen(true);
         return;
       }
 
@@ -308,7 +302,6 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Clicking the same jack cancels wire creation
       if (activeWireStart.instanceId === instanceId && activeWireStart.pinId === pinId) {
         setActiveWireStart(null);
         return;
@@ -347,7 +340,6 @@ export const App: React.FC = () => {
     [activeWireStart, activeWireColor, recomputeNow],
   );
 
-  // Remove a single wire
   const handleRemoveWire = useCallback(
     (wireId: string) => {
       setCircuit((prev) => {
@@ -360,7 +352,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Clear all wires
   const handleClearWires = useCallback(() => {
     setCircuit((prev) => {
       const next: CircuitState = { ...prev, wires: [] };
@@ -369,10 +360,9 @@ export const App: React.FC = () => {
     });
     setActiveWireStart(null);
     setActivePresetId('custom');
-    showToast('All jumper wires cleared');
+    showToast('All jumper wires unplugged');
   }, [recomputeNow, showToast]);
 
-  // Add module from kit case (either to specific cell or first available bay)
   const addModuleAtCell = useCallback(
     (moduleId: ModuleId, targetCol?: number, targetRow?: number) => {
       setCircuit((prev) => {
@@ -393,12 +383,11 @@ export const App: React.FC = () => {
             }
           }
           if (!found) {
-            showToast('Magnetic whiteboard is full (18 slots). Remove a tile first.');
+            showToast('All 18 board bays are occupied');
             return prev;
           }
         }
 
-        // Generate clean unique instance ID
         let suffix = 1;
         let instanceId = `m-${moduleId.replace('*', '')}`;
         while (prev.modules.some((m) => m.instanceId === instanceId)) {
@@ -416,7 +405,6 @@ export const App: React.FC = () => {
     [recomputeNow, showToast],
   );
 
-  // Remove module from board
   const handleRemoveModule = useCallback(
     (instanceId: string) => {
       setCircuit((prev) => {
@@ -435,7 +423,6 @@ export const App: React.FC = () => {
     [recomputeNow],
   );
 
-  // Start dragging an existing tile across the magnetic grid
   const handleStartTileDrag = useCallback(
     (e: React.PointerEvent, instanceId: string) => {
       if (e.button !== 0) return;
@@ -456,7 +443,6 @@ export const App: React.FC = () => {
     [clientToSvg],
   );
 
-  // SVG pointer move & up for both tile dragging and rubber-band wire preview
   const handleSvgPointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const pt = clientToSvg(e.clientX, e.clientY);
@@ -499,7 +485,6 @@ export const App: React.FC = () => {
 
       const nextModules = prev.modules.map((m) => {
         if (m.instanceId === instanceId) return { ...m, col: targetCol, row: targetRow };
-        // Smooth swap if dropped directly on another module
         if (occupant && m.instanceId === occupant.instanceId) return { ...m, col: moving.col, row: moving.row };
         return m;
       });
@@ -511,7 +496,6 @@ export const App: React.FC = () => {
     setActivePresetId('custom');
   }, [draggingTile, recomputeNow]);
 
-  // HTML5 drag-and-drop from the aluminum foam case onto any whiteboard bay
   const handleDragStartFromCase = useCallback((e: React.DragEvent, moduleId: ModuleId) => {
     e.dataTransfer.setData('application/x-uaeu-module', moduleId);
     e.dataTransfer.effectAllowed = 'copy';
@@ -533,7 +517,6 @@ export const App: React.FC = () => {
     [addModuleAtCell, clientToSvg],
   );
 
-  // JSON Save / Load
   const handleSaveJson = useCallback(() => {
     const json = serializeCircuit(circuitRef.current);
     const blob = new Blob([json], { type: 'application/json' });
@@ -543,7 +526,7 @@ export const App: React.FC = () => {
     a.download = `uaeu-dld-circuit-${activePresetId}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Circuit saved as JSON');
+    showToast('Exported circuit JSON');
   }, [activePresetId, showToast]);
 
   const handleLoadJson = useCallback(
@@ -556,9 +539,9 @@ export const App: React.FC = () => {
           setActivePresetId('custom');
           setActiveWireStart(null);
           recomputeNow(loaded, true);
-          showToast(`Loaded ${file.name}`);
+          showToast(`Imported ${file.name}`);
         } catch (err) {
-          showToast(`Failed to load JSON: ${err instanceof Error ? err.message : 'invalid format'}`);
+          showToast(`Import failed: ${err instanceof Error ? err.message : 'invalid JSON'}`);
         }
       };
       reader.readAsText(file);
@@ -573,24 +556,29 @@ export const App: React.FC = () => {
   }, []);
 
   const activePreset = LAB_PRESETS.find((p) => p.id === activePresetId);
+  const powerModule = circuit.modules.find((m) => m.moduleId === '0');
+  const activeHz = powerModule?.clockHz ?? 2;
+  const conflictCount = snapshot.conflicts.length;
+
+  const statusText = toastMsg
+    ? toastMsg
+    : activeWireStart
+      ? `Connecting lead from ${activeWireStart.instanceId}:${activeWireStart.pinId} — click target jack or press Esc`
+      : hoverInfo ?? 'Drag module header to snap · Click two jacks to wire · Click a wire to unplug · Alt+Click jack to trace';
 
   return (
     <div className="app-shell">
       <Toolbar
         activePresetId={activePresetId}
         running={running}
-        activeWireColor={activeWireColor}
-        dimWires={dimWires}
         conflictMode={circuit.conflictMode}
         caseOpen={caseOpen}
         traceOpen={traceOpen}
-        snapshot={snapshot}
+        wireCount={circuit.wires.length}
         onSelectPreset={handleSelectPreset}
         onToggleRun={() => setRunning((r) => !r)}
         onStepOnce={handleStepOnce}
         onResetState={handleResetState}
-        onChangeWireColor={setActiveWireColor}
-        onToggleDimWires={() => setDimWires((d) => !d)}
         onToggleConflictMode={handleToggleConflictMode}
         onSaveJson={handleSaveJson}
         onLoadJson={handleLoadJson}
@@ -608,31 +596,48 @@ export const App: React.FC = () => {
           onDragStartFromCase={handleDragStartFromCase}
         />
 
-        <main className="board-viewport">
-          <div className="board-canvas-wrap">
-            <div className="uaeu-board-frame">
-              <div className="board-legend-bar">
-                <span className="board-etch-title">
-                  UAEU · MAGNETIC DIGITAL LOGIC WORKBENCH
-                  {activePreset ? ` — ${activePreset.subtitle}` : ''}
-                </span>
-                <div className="board-hints">
-                  <span>
-                    <span className="hint-dot" style={{ background: '#22c55e' }} />
-                    Active 5V Edge Seam
-                  </span>
-                  <span>
-                    <span className="hint-dot" style={{ background: '#f59e0b' }} />
-                    Bus Conflict (X)
-                  </span>
-                  <span>
-                    <span className="hint-dot" style={{ background: '#38bdf8' }} />
-                    High-Z (Z)
-                  </span>
-                  <span style={{ color: '#64748b' }}>Drag header to snap · Click jacks to wire · Click wire to unplug</span>
-                </div>
+        <main className="bench-stage">
+          <div className="bench-center">
+            {/* Quiet architectural board header + physical jumper lead rack */}
+            <div className="board-strip">
+              <div className="board-strip-title">
+                <h1 className="board-strip-h1">
+                  {activePreset ? activePreset.name.replace(/^\d+\.\s*/, '') : 'Custom magnetic workbench'}
+                </h1>
+                {activePreset && <span className="board-strip-sub">{activePreset.subtitle}</span>}
               </div>
 
+              <div className="lead-rack" aria-label="Jumper lead controls">
+                <span className="lead-rack-label">Lead</span>
+                <div className="lead-swatches" role="radiogroup" aria-label="Jumper lead color">
+                  {WIRE_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      role="radio"
+                      aria-checked={activeWireColor === c}
+                      aria-label={`Use ${c} jumper lead`}
+                      className={`lead-dot ${activeWireColor === c ? 'is-selected' : ''}`}
+                      style={{ background: WIRE_HEX[c].main }}
+                      onClick={() => setActiveWireColor(c)}
+                    />
+                  ))}
+                </div>
+                <span className="lead-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`lead-mini-btn ${dimWires ? 'is-active' : ''}`}
+                  onClick={() => setDimWires((d) => !d)}
+                  title="Dim jumper leads to inspect underlying switches (D)"
+                >
+                  {dimWires ? <EyeOff size={13} /> : <Eye size={13} />}
+                  Dim leads
+                </button>
+              </div>
+            </div>
+
+            {/* Matte-black physical UAEU magnetic whiteboard */}
+            <div className="magnetic-board-frame">
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
@@ -640,11 +645,10 @@ export const App: React.FC = () => {
                 height={SVG_HEIGHT}
                 style={{
                   display: 'block',
-                  maxWidth: '100%',
+                  width: '100%',
                   height: 'auto',
-                  borderRadius: 10,
-                  background: '#13161b',
-                  border: '1px solid #262c38',
+                  borderRadius: 8,
+                  background: '#121316',
                 }}
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
@@ -659,21 +663,18 @@ export const App: React.FC = () => {
                 onDrop={handleBoardDrop}
               >
                 <defs>
-                  {/* Realistic white PCB silkscreen gradient */}
                   <linearGradient id="pcb-white-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#ffffff" />
-                    <stop offset="100%" stopColor="#eef2f6" />
+                    <stop offset="0%" stopColor="#fdfdfd" />
+                    <stop offset="100%" stopColor="#f3f4f6" />
                   </linearGradient>
 
-                  {/* Rich crimson Module 0 PCB gradient */}
                   <linearGradient id="pcb-red-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#dc2626" />
-                    <stop offset="100%" stopColor="#991b1b" />
+                    <stop offset="0%" stopColor="#cf2222" />
+                    <stop offset="100%" stopColor="#9e1919" />
                   </linearGradient>
 
-                  {/* Active green magnetic edge seam glow */}
                   <filter id="seam-glow" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                    <feGaussianBlur stdDeviation="2.8" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -681,14 +682,6 @@ export const App: React.FC = () => {
                   </filter>
 
                   <filter id="led-glow-green" x="-80%" y="-80%" width="260%" height="260%">
-                    <feGaussianBlur stdDeviation="2.5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-
-                  <filter id="led-glow-red" x="-60%" y="-60%" width="220%" height="220%">
                     <feGaussianBlur stdDeviation="2.2" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
@@ -696,8 +689,16 @@ export const App: React.FC = () => {
                     </feMerge>
                   </filter>
 
+                  <filter id="led-glow-red" x="-60%" y="-60%" width="220%" height="220%">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+
                   <filter id="led-glow-amber" x="-80%" y="-80%" width="260%" height="260%">
-                    <feGaussianBlur stdDeviation="2.5" result="blur" />
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -705,12 +706,14 @@ export const App: React.FC = () => {
                   </filter>
                 </defs>
 
-                {/* Matte-black magnetic snap grid bays */}
+                {/* Subtle anodized magnetic snap bays with clean registration crosshairs */}
                 {Array.from({ length: BOARD_ROWS }).map((_, r) =>
                   Array.from({ length: BOARD_COLS }).map((__, c) => {
                     const { x, y } = cellOrigin(c, r);
                     const isDropTarget =
                       draggingTile !== null && draggingTile.targetCol === c && draggingTile.targetRow === r;
+                    const cx = x + TILE_SIZE / 2;
+                    const cy = y + TILE_SIZE / 2;
                     return (
                       <g key={`bay-${c}-${r}`}>
                         <rect
@@ -718,66 +721,20 @@ export const App: React.FC = () => {
                           y={y}
                           width={TILE_SIZE}
                           height={TILE_SIZE}
-                          rx={10}
-                          fill={isDropTarget ? 'rgba(59, 130, 246, 0.14)' : '#171b22'}
-                          stroke={isDropTarget ? '#38bdf8' : '#252b37'}
-                          strokeWidth={isDropTarget ? 2 : 1}
-                          strokeDasharray={isDropTarget ? '6 4' : '4 6'}
+                          rx={9}
+                          fill={isDropTarget ? 'rgba(56, 189, 248, 0.12)' : '#17191d'}
+                          stroke={isDropTarget ? '#38bdf8' : '#23262d'}
+                          strokeWidth={isDropTarget ? 1.8 : 1}
                         />
-                        <text
-                          x={x + TILE_SIZE / 2}
-                          y={y + TILE_SIZE / 2 + 4}
-                          textAnchor="middle"
-                          fontSize={11}
-                          fontWeight={700}
-                          fill="#252c38"
-                          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                          pointerEvents="none"
-                        >
-                          {`BAY ${String.fromCharCode(65 + r)}${c + 1}`}
-                        </text>
+                        {/* Minimal magnetic registration crosshair */}
+                        <line x1={cx - 7} y1={cy} x2={cx + 7} y2={cy} stroke="#2a2d35" strokeWidth={1} pointerEvents="none" />
+                        <line x1={cx} y1={cy - 7} x2={cx} y2={cy + 7} stroke="#2a2d35" strokeWidth={1} pointerEvents="none" />
                       </g>
                     );
                   }),
                 )}
 
-                {/* Active Green Magnetic Edge-Power Seams */}
-                <g pointerEvents="none">
-                  {snapshot.activeSeams.map((seam) => {
-                    const orig = cellOrigin(seam.fromCol, seam.fromRow);
-                    if (seam.edge === 'right') {
-                      const sx = orig.x + TILE_SIZE;
-                      const sy = orig.y + 78;
-                      return (
-                        <g key={`${seam.fromModule}-r-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx - 2} y={sy} width={CELL_GAP + 4} height={44} rx={3} fill="#22c55e" />
-                          <rect x={sx} y={sy + 6} width={CELL_GAP} height={32} rx={2} fill="#bbf7d0" />
-                        </g>
-                      );
-                    }
-                    if (seam.edge === 'bottom') {
-                      const sx = orig.x + 78;
-                      const sy = orig.y + TILE_SIZE;
-                      return (
-                        <g key={`${seam.fromModule}-b-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx} y={sy - 2} width={44} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
-                          <rect x={sx + 6} y={sy} width={32} height={CELL_GAP} rx={2} fill="#bbf7d0" />
-                        </g>
-                      );
-                    }
-                    // Module 0 top rail seam
-                    const sx = orig.x + 78;
-                    const sy = orig.y - CELL_GAP;
-                    return (
-                      <g key={`${seam.fromModule}-t-${seam.toModule}`} filter="url(#seam-glow)">
-                        <rect x={sx} y={sy - 2} width={44} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
-                        <rect x={sx + 6} y={sy} width={32} height={CELL_GAP} rx={2} fill="#bbf7d0" />
-                      </g>
-                    );
-                  })}
-                </g>
-
-                {/* Placed PCB Modules (non-dragged first, dragged tile rendered on top) */}
+                {/* Placed PCB Modules */}
                 {circuit.modules
                   .filter((m) => m.instanceId !== draggingTile?.instanceId)
                   .map((mod) => {
@@ -805,7 +762,42 @@ export const App: React.FC = () => {
                     );
                   })}
 
-                {/* Curved Stackable Jumper Wires Overlay */}
+                {/* Active green magnetic edge-power seams (rendered cleanly across tile contact bridges) */}
+                <g pointerEvents="none">
+                  {snapshot.activeSeams.map((seam) => {
+                    const orig = cellOrigin(seam.fromCol, seam.fromRow);
+                    if (seam.edge === 'right') {
+                      const sx = orig.x + TILE_SIZE - 2;
+                      const sy = orig.y + 84;
+                      return (
+                        <g key={`${seam.fromModule}-r-${seam.toModule}`} filter="url(#seam-glow)">
+                          <rect x={sx} y={sy} width={CELL_GAP + 4} height={32} rx={3} fill="#22c55e" />
+                          <rect x={sx + 2.5} y={sy + 5} width={CELL_GAP - 1} height={22} rx={1.5} fill="#dcfce7" />
+                        </g>
+                      );
+                    }
+                    if (seam.edge === 'bottom') {
+                      const sx = orig.x + 84;
+                      const sy = orig.y + TILE_SIZE - 2;
+                      return (
+                        <g key={`${seam.fromModule}-b-${seam.toModule}`} filter="url(#seam-glow)">
+                          <rect x={sx} y={sy} width={32} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
+                          <rect x={sx + 5} y={sy + 2.5} width={22} height={CELL_GAP - 1} rx={1.5} fill="#dcfce7" />
+                        </g>
+                      );
+                    }
+                    const sx = orig.x + 84;
+                    const sy = orig.y - CELL_GAP - 2;
+                    return (
+                      <g key={`${seam.fromModule}-t-${seam.toModule}`} filter="url(#seam-glow)">
+                        <rect x={sx} y={sy} width={32} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
+                        <rect x={sx + 5} y={sy + 2.5} width={22} height={CELL_GAP - 1} rx={1.5} fill="#dcfce7" />
+                      </g>
+                    );
+                  })}
+                </g>
+
+                {/* Curved stackable jumper wires */}
                 <WireLayer
                   modules={circuit.modules}
                   wires={circuit.wires}
@@ -820,7 +812,7 @@ export const App: React.FC = () => {
                   onHoverWire={setHoverInfo}
                 />
 
-                {/* Currently Dragged Tile on Top */}
+                {/* Dragged tile on top */}
                 {draggingTile &&
                   (() => {
                     const mod = circuit.modules.find((m) => m.instanceId === draggingTile.instanceId);
@@ -851,28 +843,48 @@ export const App: React.FC = () => {
               </svg>
             </div>
           </div>
-
-          {/* Floating Inspector / Toast Tooltip */}
-          {(toastMsg || hoverInfo || activeWireStart) && (
-            <div className="wire-tooltip">
-              {toastMsg
-                ? toastMsg
-                : activeWireStart
-                  ? `Wiring from ${activeWireStart.instanceId}:${activeWireStart.pinId} — click target jack or press Esc`
-                  : hoverInfo}
-            </div>
-          )}
         </main>
       </div>
 
+      {/* Collapsible Logic Trace Strip */}
       <TraceStrip
         open={traceOpen}
         tracePins={tracePins}
         snapshot={snapshot}
-        onToggleOpen={() => setTraceOpen((o) => !o)}
+        onClose={() => setTraceOpen(false)}
         onRemoveTracePin={(pk) => setTracePins((prev) => prev.filter((x) => x !== pk))}
         onClearTrace={handleClearTrace}
       />
+
+      {/* Fixed-height bottom status rail (zero layout shift) */}
+      <footer className="status-rail" role="status" aria-live="polite">
+        <div className="status-left">{statusText}</div>
+        <div className="status-right tabular">
+          <span>
+            {circuit.conflictMode === 'override' ? 'Wire overrides SW' : 'SW conflict mode'}
+          </span>
+          <span>{formatClockRate(activeHz)}</span>
+          <span>
+            {snapshot.poweredModules.size}/{circuit.modules.length} powered
+          </span>
+          <span className="status-indicator">
+            <span
+              className={`status-dot ${
+                snapshot.oscillating
+                  ? 'status-dot--warn'
+                  : conflictCount > 0
+                    ? 'status-dot--danger'
+                    : 'status-dot--ok'
+              }`}
+            />
+            {snapshot.oscillating
+              ? 'Oscillating (64)'
+              : conflictCount > 0
+                ? `${conflictCount} conflict${conflictCount > 1 ? 's' : ''}`
+                : 'Ready'}
+          </span>
+        </div>
+      </footer>
     </div>
   );
 };

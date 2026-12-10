@@ -151,7 +151,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
   const getSwitchOffset = (pin: PinSpec): { dx: number; dy: number } => {
     if (mod.moduleId === '6') {
       // Bottom row of 8 pins on Module 6 -> switches sit directly below each jack
-      return { dx: 0, dy: 24 };
+      return { dx: 0, dy: 21 };
     }
     if (mod.moduleId === 'B2' && pin.group === 'SEL') {
       return { dx: 0, dy: 16 };
@@ -247,7 +247,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
           textAnchor="middle"
           fontSize={10.5}
           fontWeight={900}
-          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+          fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
           fill={isRed ? '#991b1b' : '#0f172a'}
         >
           {spec.code}
@@ -268,7 +268,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
           x={spec.code.length > 2 ? 46 : 38}
           y={26.5}
           fontSize={7.8}
-          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+          fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
           fill={isRed ? '#fca5a5' : '#94a3b8'}
         >
           {spec.ic}
@@ -372,7 +372,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
             textAnchor="middle"
             fontSize={11}
             fontWeight={900}
-            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
             fill={powered ? '#fef08a' : '#7f1d1d'}
           >
             {formatFreq(mod.clockHz ?? 2)}
@@ -407,8 +407,8 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
           </g>
 
           {/* UAEU Logo Silkscreen */}
-          <text x={18} y={186} fontSize={7.5} fontWeight={700} fill="#fecaca" opacity={0.85}>
-            UAEU DLD LAB · OUT ↑→↓
+          <text x={18} y={186} fontSize={7.5} fontWeight={600} fill="#fecaca" opacity={0.85}>
+            UAEU DLD · 5V OUT ↑→↓
           </text>
         </g>
       )}
@@ -416,28 +416,30 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
       {/* MODULE 6: Dual 7-Segment BCD Display */}
       {mod.moduleId === '6' && (
         <g>
-          <rect x={28} y={40} width={144} height={80} rx={7} fill="#181c22" stroke="#334155" strokeWidth={1.4} />
+          <rect x={28} y={37} width={144} height={74} rx={6} fill="#14161b" stroke="#334155" strokeWidth={1.3} />
           <SevenSegment
-            x={46}
-            y={47}
+            x={48}
+            y={42}
+            scale={0.96}
             digit={snapshot.displays[mod.instanceId]?.tensDigit ?? ' '}
             powered={powered}
             conflict={snapshot.displays[mod.instanceId]?.tensConflict}
           />
           <SevenSegment
             x={110}
-            y={47}
+            y={42}
+            scale={0.96}
             digit={snapshot.displays[mod.instanceId]?.onesDigit ?? ' '}
             powered={powered}
             conflict={snapshot.displays[mod.instanceId]?.onesConflict}
           />
-          <text x={56} y={128} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#475569">
-            TENS BCD
+          <text x={56} y={123} textAnchor="middle" fontSize={7.2} fontWeight={700} fill="#475569">
+            TENS
           </text>
-          <text x={144} y={128} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#475569">
-            ONES BCD
+          <text x={144} y={123} textAnchor="middle" fontSize={7.2} fontWeight={700} fill="#475569">
+            ONES
           </text>
-          <line x1={101} y1={124} x2={101} y2={176} stroke="#cbd5e1" strokeWidth={1} strokeDasharray="2 2" />
+          <line x1={101} y1={118} x2={101} y2={182} stroke="#cbd5e1" strokeWidth={1} strokeDasharray="2 2" />
         </g>
       )}
 
@@ -456,16 +458,16 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
                   onToggleSwitch(mod.instanceId, sw);
                 }}
               >
-                <rect x={sx - 13} y={84} width={26} height={32} rx={4} fill="#1e293b" stroke="#475569" strokeWidth={1} />
+                <rect x={sx - 12} y={72} width={24} height={30} rx={4} fill="#1e293b" stroke="#475569" strokeWidth={1} />
                 <rect
-                  x={sx - 10}
-                  y={on ? 87 : 101}
-                  width={20}
-                  height={12}
-                  rx={2.5}
+                  x={sx - 9}
+                  y={on ? 75 : 88}
+                  width={18}
+                  height={11}
+                  rx={2}
                   fill={on && powered ? '#22c55e' : '#94a3b8'}
                 />
-                <text x={sx} y={126} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#334155">
+                <text x={sx} y={113} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#334155">
                   {on ? '1' : '0'}
                 </text>
               </g>
@@ -492,16 +494,16 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
                   if (pressed) onSetButton(mod.instanceId, pb, false);
                 }}
               >
-                <rect x={bx - 24} y={131} width={48} height={20} rx={5} fill="#e2e8f0" stroke="#94a3b8" strokeWidth={1} />
+                <rect x={bx - 24} y={121} width={48} height={22} rx={5} fill="#e2e8f0" stroke="#94a3b8" strokeWidth={1} />
                 <circle
                   cx={bx - 10}
-                  cy={141}
+                  cy={132}
                   r={6.5}
                   fill={pressed ? '#f87171' : '#dc2626'}
                   stroke="#7f1d1d"
                   strokeWidth={1.3}
                 />
-                <text x={bx + 8} y={144} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#0f172a">
+                <text x={bx + 8} y={135} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#0f172a">
                   {pb}
                 </text>
               </g>
@@ -559,13 +561,13 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
               textAnchor="middle"
               fontSize={11}
               fontWeight={800}
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
               fill={!powered ? '#475569' : hasConflict ? '#fbbf24' : allZ ? '#38bdf8' : '#4ade80'}
             >
               {readout}
             </text>
-            <text x={100} y={136} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#64748b">
-              HIGH-Z PROBE INPUTS (L7..L0)
+            <text x={100} y={136} textAnchor="middle" fontSize={7.2} fontWeight={600} fill="#64748b">
+              Probe inputs
             </text>
           </g>
         );
@@ -663,7 +665,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
             textAnchor="middle"
             fontSize={7.8}
             fontWeight={800}
-            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
             fill="#e2e8f0"
           >
             {spec.ic}
@@ -689,7 +691,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
                 textAnchor="middle"
                 fontSize={13}
                 fontWeight={900}
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
                 fill={!powered ? '#475569' : counterState?.countX ? '#f59e0b' : '#4ade80'}
               >
                 {!powered
@@ -781,7 +783,7 @@ export const ModuleTile: React.FC<ModuleTileProps> = ({
                 textAnchor="middle"
                 fontSize={7.2}
                 fontWeight={800}
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
                 fill={isRed ? '#ffffff' : '#1e293b'}
               >
                 {pin.label}
