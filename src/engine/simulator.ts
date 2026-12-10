@@ -145,21 +145,22 @@ export function evaluateCircuit(
     if (!isPowered) continue;
 
     if (mod.moduleId === '0') {
-      currentOutputs[pinKey(mod.instanceId, 'CLK')] = runtime.clockLevel;
-      currentOutputs[pinKey(mod.instanceId, 'nCLK')] = runtime.clockLevel === 1 ? 0 : 1;
-      currentOutputs[pinKey(mod.instanceId, 'VCC')] = 1;
-      currentOutputs[pinKey(mod.instanceId, 'GND')] = 0;
+      const hz = mod.clockHz ?? 2;
+      currentOutputs[pinKey(mod.instanceId, 'CLK')] = hz === 0 ? 0 : runtime.clockLevel;
+      currentOutputs[pinKey(mod.instanceId, 'GND1')] = 0;
+      currentOutputs[pinKey(mod.instanceId, 'GND2')] = 0;
+      currentOutputs[pinKey(mod.instanceId, 'GND3')] = 0;
+      currentOutputs[pinKey(mod.instanceId, 'VCC1')] = 1;
+      currentOutputs[pinKey(mod.instanceId, 'VCC2')] = 1;
+      currentOutputs[pinKey(mod.instanceId, 'VCC3')] = 1;
     } else if (mod.moduleId === 'A9') {
-      const p0: 0 | 1 = mod.buttons?.['P0'] ? 1 : 0;
-      const p1: 0 | 1 = mod.buttons?.['P1'] ? 1 : 0;
-      currentOutputs[pinKey(mod.instanceId, 'S0')] = (mod.switches['S0'] ?? 0) as 0 | 1;
-      currentOutputs[pinKey(mod.instanceId, 'S1')] = (mod.switches['S1'] ?? 0) as 0 | 1;
-      currentOutputs[pinKey(mod.instanceId, 'S2')] = (mod.switches['S2'] ?? 0) as 0 | 1;
-      currentOutputs[pinKey(mod.instanceId, 'S3')] = (mod.switches['S3'] ?? 0) as 0 | 1;
-      currentOutputs[pinKey(mod.instanceId, 'P0')] = p0;
-      currentOutputs[pinKey(mod.instanceId, 'nP0')] = p0 === 1 ? 0 : 1;
-      currentOutputs[pinKey(mod.instanceId, 'P1')] = p1;
-      currentOutputs[pinKey(mod.instanceId, 'nP1')] = p1 === 1 ? 0 : 1;
+      for (let i = 1; i <= 8; i++) {
+        currentOutputs[pinKey(mod.instanceId, `SW${i}`)] = (mod.switches[`SW${i}`] ?? 0) as 0 | 1;
+      }
+    } else if (mod.moduleId === '10') {
+      for (let i = 1; i <= 8; i++) {
+        currentOutputs[pinKey(mod.instanceId, `PB${i}`)] = mod.buttons?.[`PB${i}`] ? 1 : 0;
+      }
     } else {
       for (const pin of spec.pins) {
         if (pin.dir === 'out') {
@@ -335,6 +336,12 @@ export function advanceSimulationTime(
 ): { snapshot: SimulationSnapshot; halfCyclesExecuted: number } {
   const { poweredModules } = propagateMagneticPower(circuit.modules);
   const clockHz = getActiveClockHz(circuit, poweredModules);
+  if (clockHz <= 0) {
+    return {
+      snapshot: evaluateCircuit(circuit, runtime),
+      halfCyclesExecuted: 0,
+    };
+  }
   const halfPeriodSec = 0.5 / clockHz;
 
   const totalSec = runtime.phaseRemainderSec + Math.max(0, dtSeconds);

@@ -10,6 +10,8 @@ import {
   pinKey,
   serializeCircuit,
   stepClockFullCycle,
+  TILE_H,
+  TILE_W,
   type CircuitState,
   type ClockFrequencyHz,
   type ModuleId,
@@ -18,18 +20,20 @@ import {
   type WireColor,
 } from './engine';
 import { KitCaseDrawer } from './components/KitCaseDrawer';
-import { ModuleTile, TILE_SIZE } from './components/ModuleTile';
+import { ModuleTile } from './components/ModuleTile';
 import { Toolbar } from './components/Toolbar';
 import { TraceStrip } from './components/TraceStrip';
 import { WIRE_HEX, WireLayer } from './components/WireLayer';
 
 const BOARD_COLS = 6;
-const BOARD_ROWS = 3;
-const CELL_GAP = 6;
-const BOARD_PADDING = 16;
+const BOARD_ROWS = 2;
+const CELL_GAP = 4;
+const BOARD_PAD_X = 36;
+const BOARD_PAD_TOP = 64;
+const BOARD_PAD_BOTTOM = 30;
 
-const SVG_WIDTH = BOARD_PADDING * 2 + BOARD_COLS * TILE_SIZE + (BOARD_COLS - 1) * CELL_GAP;
-const SVG_HEIGHT = BOARD_PADDING * 2 + BOARD_ROWS * TILE_SIZE + (BOARD_ROWS - 1) * CELL_GAP;
+const SVG_WIDTH = BOARD_PAD_X * 2 + BOARD_COLS * TILE_W + (BOARD_COLS - 1) * CELL_GAP;
+const SVG_HEIGHT = BOARD_PAD_TOP + BOARD_PAD_BOTTOM + BOARD_ROWS * TILE_H + (BOARD_ROWS - 1) * CELL_GAP;
 
 const WIRE_COLORS: WireColor[] = ['yellow', 'green', 'blue', 'red'];
 
@@ -43,14 +47,14 @@ function clonePresetCircuit(presetId: string): { circuit: CircuitState; tracePin
 
 function cellOrigin(col: number, row: number): { x: number; y: number } {
   return {
-    x: BOARD_PADDING + col * (TILE_SIZE + CELL_GAP),
-    y: BOARD_PADDING + row * (TILE_SIZE + CELL_GAP),
+    x: BOARD_PAD_X + col * (TILE_W + CELL_GAP),
+    y: BOARD_PAD_TOP + row * (TILE_H + CELL_GAP),
   };
 }
 
 function coordsToCell(x: number, y: number): { col: number; row: number } {
-  const col = Math.floor((x - BOARD_PADDING + CELL_GAP / 2) / (TILE_SIZE + CELL_GAP));
-  const row = Math.floor((y - BOARD_PADDING + CELL_GAP / 2) / (TILE_SIZE + CELL_GAP));
+  const col = Math.floor((x - BOARD_PAD_X + CELL_GAP / 2) / (TILE_W + CELL_GAP));
+  const row = Math.floor((y - BOARD_PAD_TOP + CELL_GAP / 2) / (TILE_H + CELL_GAP));
   return {
     col: Math.max(0, Math.min(BOARD_COLS - 1, col)),
     row: Math.max(0, Math.min(BOARD_ROWS - 1, row)),
@@ -58,6 +62,7 @@ function coordsToCell(x: number, y: number): { col: number; row: number } {
 }
 
 function formatClockRate(hz: number): string {
+  if (hz === 0) return 'OFF';
   return hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`;
 }
 
@@ -383,7 +388,7 @@ export const App: React.FC = () => {
             }
           }
           if (!found) {
-            showToast('All 18 board bays are occupied');
+            showToast('All 12 board slots are occupied');
             return prev;
           }
         }
@@ -453,7 +458,7 @@ export const App: React.FC = () => {
       if (draggingTile) {
         const newX = pt.x - draggingTile.offsetX;
         const newY = pt.y - draggingTile.offsetY;
-        const centerCell = coordsToCell(newX + TILE_SIZE / 2, newY + TILE_SIZE / 2);
+        const centerCell = coordsToCell(newX + TILE_W / 2, newY + TILE_H / 2);
         setDraggingTile((curr) =>
           curr
             ? {
@@ -563,8 +568,9 @@ export const App: React.FC = () => {
   const statusText = toastMsg
     ? toastMsg
     : activeWireStart
-      ? `Connecting lead from ${activeWireStart.instanceId}:${activeWireStart.pinId} — click target jack or press Esc`
-      : hoverInfo ?? 'Drag module header to snap · Click two jacks to wire · Click a wire to unplug · Alt+Click jack to trace';
+      ? `Connecting lead from ${activeWireStart.instanceId}:${activeWireStart.pinId} — click target socket or press Esc`
+      : hoverInfo ??
+        'Drag a module center bar to snap · Click two gold sockets to wire · Click a lead to unplug · Alt+Click socket to trace';
 
   return (
     <div className="app-shell">
@@ -598,8 +604,8 @@ export const App: React.FC = () => {
 
         <main className="bench-stage">
           <div className="bench-center">
-            {/* Quiet architectural board header + physical jumper lead rack */}
-            <div className="board-strip">
+            {/* Quiet board header strip + physical jumper lead rack */}
+            <div className="board-strip" style={{ maxWidth: SVG_WIDTH + 32 }}>
               <div className="board-strip-title">
                 <h1 className="board-strip-h1">
                   {activePreset ? activePreset.name.replace(/^\d+\.\s*/, '') : 'Custom magnetic workbench'}
@@ -628,7 +634,7 @@ export const App: React.FC = () => {
                   type="button"
                   className={`lead-mini-btn ${dimWires ? 'is-active' : ''}`}
                   onClick={() => setDimWires((d) => !d)}
-                  title="Dim jumper leads to inspect underlying switches (D)"
+                  title="Dim jumper leads to inspect PCB switches (D)"
                 >
                   {dimWires ? <EyeOff size={13} /> : <Eye size={13} />}
                   Dim leads
@@ -636,8 +642,17 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Matte-black physical UAEU magnetic whiteboard */}
-            <div className="magnetic-board-frame">
+            {/* Authentic physical UAEU White Magnetic Board with thick matte-black rounded frame bezel (matching 4717.jpg) */}
+            <div
+              className="magnetic-board-frame"
+              style={{
+                maxWidth: SVG_WIDTH + 32,
+                padding: 16,
+                borderRadius: 22,
+                background: '#1c1e22',
+                border: '1px solid #101114',
+              }}
+            >
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
@@ -647,8 +662,8 @@ export const App: React.FC = () => {
                   display: 'block',
                   width: '100%',
                   height: 'auto',
-                  borderRadius: 8,
-                  background: '#121316',
+                  borderRadius: 12,
+                  background: '#f7f8fa',
                 }}
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
@@ -664,17 +679,24 @@ export const App: React.FC = () => {
               >
                 <defs>
                   <linearGradient id="pcb-white-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fdfdfd" />
-                    <stop offset="100%" stopColor="#f3f4f6" />
+                    <stop offset="0%" stopColor="#f0f2f5" />
+                    <stop offset="100%" stopColor="#e6e9ee" />
                   </linearGradient>
 
-                  <linearGradient id="pcb-red-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#cf2222" />
-                    <stop offset="100%" stopColor="#9e1919" />
+                  <linearGradient id="board-ribbon-1" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.16" />
+                    <stop offset="50%" stopColor="#f472b6" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#facc15" stopOpacity="0.16" />
+                  </linearGradient>
+
+                  <linearGradient id="board-ribbon-2" x1="1" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.13" />
+                    <stop offset="50%" stopColor="#34d399" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#fb923c" stopOpacity="0.13" />
                   </linearGradient>
 
                   <filter id="seam-glow" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="2.8" result="blur" />
+                    <feGaussianBlur stdDeviation="2.5" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -682,15 +704,15 @@ export const App: React.FC = () => {
                   </filter>
 
                   <filter id="led-glow-green" x="-80%" y="-80%" width="260%" height="260%">
-                    <feGaussianBlur stdDeviation="2.2" result="blur" />
+                    <feGaussianBlur stdDeviation="2.4" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
                     </feMerge>
                   </filter>
 
-                  <filter id="led-glow-red" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="2" result="blur" />
+                  <filter id="led-glow-red" x="-80%" y="-80%" width="260%" height="260%">
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -706,35 +728,120 @@ export const App: React.FC = () => {
                   </filter>
                 </defs>
 
-                {/* Subtle anodized magnetic snap bays with clean registration crosshairs */}
+                {/* Subtle background artwork matching the real UAEU white magnetic board (4717.jpg) */}
+                <g pointerEvents="none">
+                  {/* Pastel flowing ribbon curves across the white magnetic board */}
+                  <path
+                    d={`M 380,620 C 560,460 880,660 1120,420`}
+                    fill="none"
+                    stroke="url(#board-ribbon-1)"
+                    strokeWidth={34}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M 480,680 C 740,520 960,310 1150,490`}
+                    fill="none"
+                    stroke="url(#board-ribbon-2)"
+                    strokeWidth={28}
+                    strokeLinecap="round"
+                  />
+                  {/* Faint outline logic gate watermark on right side of board */}
+                  <g transform="translate(945, 535)" opacity={0.14} stroke="#64748b" strokeWidth={2.2} fill="none">
+                    <path d="M 0,0 L 32,0 A 26,26 0 0,1 32,52 L 0,52 Z" />
+                    <line x1={-28} y1={14} x2={0} y2={14} />
+                    <line x1={-28} y1={38} x2={0} y2={38} />
+                    <line x1={58} y1={26} x2={96} y2={26} />
+                  </g>
+
+                  {/* "Digital Logic Design Lab" watermark across center of white board */}
+                  <text
+                    x={695}
+                    y={415}
+                    fontSize={36}
+                    fontWeight={600}
+                    fontFamily="'IBM Plex Sans', sans-serif"
+                    fill="#94a3b8"
+                    opacity={0.48}
+                    letterSpacing={-0.5}
+                  >
+                    Design Lab
+                  </text>
+
+                  {/* Official UAEU Top-Right Board Header (exact match to 4717.jpg!) */}
+                  <g transform="translate(598, 12)">
+                    <rect x={0} y={0} width={88} height={38} fill="#d22626" />
+                    <text
+                      x={44}
+                      y={27}
+                      textAnchor="middle"
+                      fontSize={20}
+                      fontWeight={800}
+                      fontFamily="'IBM Plex Sans', sans-serif"
+                      fill="#ffffff"
+                      letterSpacing={0.5}
+                    >
+                      UAEU
+                    </text>
+                    <rect x={88} y={0} width={186} height={38} fill="#e6e8ec" />
+                    <text x={98} y={17} fontSize={10.5} fontWeight={600} fill="#334155">
+                      جامعة الإمارات العربية المتحدة
+                    </text>
+                    <text x={98} y={31} fontSize={9.5} fontWeight={500} fill="#475569">
+                      United Arab Emirates University
+                    </text>
+                  </g>
+
+                  {/* Curved black corner bolt ears matching the physical UAEU board bezel in 4717.jpg */}
+                  <g fill="#1c1e22">
+                    <path d="M 0,0 L 36,0 A 36,36 0 0,1 0,36 Z" />
+                    <path d={`M ${SVG_WIDTH},0 L ${SVG_WIDTH - 36},0 A 36,36 0 0,0 ${SVG_WIDTH},36 Z`} />
+                    <path d={`M 0,${SVG_HEIGHT} L 36,${SVG_HEIGHT} A 36,36 0 0,0 0,${SVG_HEIGHT - 36} Z`} />
+                    <path
+                      d={`M ${SVG_WIDTH},${SVG_HEIGHT} L ${SVG_WIDTH - 36},${SVG_HEIGHT} A 36,36 0 0,1 ${SVG_WIDTH},${SVG_HEIGHT - 36} Z`}
+                    />
+                  </g>
+                  {[
+                    [13, 13],
+                    [SVG_WIDTH - 13, 13],
+                    [13, SVG_HEIGHT - 13],
+                    [SVG_WIDTH - 13, SVG_HEIGHT - 13],
+                  ].map(([bx, by], i) => (
+                    <g key={i}>
+                      <circle cx={bx} cy={by} r={5.5} fill="#262930" stroke="#0c0d10" strokeWidth={1.1} />
+                      <circle cx={bx} cy={by} r={2.2} fill="#141518" />
+                    </g>
+                  ))}
+                </g>
+
+                {/* Faint magnetic snap grid slots (only highlighted softly when dragging) */}
                 {Array.from({ length: BOARD_ROWS }).map((_, r) =>
                   Array.from({ length: BOARD_COLS }).map((__, c) => {
                     const { x, y } = cellOrigin(c, r);
                     const isDropTarget =
                       draggingTile !== null && draggingTile.targetCol === c && draggingTile.targetRow === r;
-                    const cx = x + TILE_SIZE / 2;
-                    const cy = y + TILE_SIZE / 2;
+                    const cx = x + TILE_W / 2;
+                    const cy = y + TILE_H / 2;
                     return (
                       <g key={`bay-${c}-${r}`}>
                         <rect
                           x={x}
                           y={y}
-                          width={TILE_SIZE}
-                          height={TILE_SIZE}
-                          rx={9}
-                          fill={isDropTarget ? 'rgba(56, 189, 248, 0.12)' : '#17191d'}
-                          stroke={isDropTarget ? '#38bdf8' : '#23262d'}
-                          strokeWidth={isDropTarget ? 1.8 : 1}
+                          width={TILE_W}
+                          height={TILE_H}
+                          rx={10}
+                          fill={isDropTarget ? 'rgba(37, 99, 235, 0.08)' : 'transparent'}
+                          stroke={isDropTarget ? '#2563eb' : 'rgba(15, 23, 42, 0.06)'}
+                          strokeWidth={isDropTarget ? 2 : 1}
+                          strokeDasharray={isDropTarget ? '6 4' : 'none'}
                         />
-                        {/* Minimal magnetic registration crosshair */}
-                        <line x1={cx - 7} y1={cy} x2={cx + 7} y2={cy} stroke="#2a2d35" strokeWidth={1} pointerEvents="none" />
-                        <line x1={cx} y1={cy - 7} x2={cx} y2={cy + 7} stroke="#2a2d35" strokeWidth={1} pointerEvents="none" />
+                        <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke="rgba(15, 23, 42, 0.08)" strokeWidth={1} pointerEvents="none" />
+                        <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke="rgba(15, 23, 42, 0.08)" strokeWidth={1} pointerEvents="none" />
                       </g>
                     );
                   }),
                 )}
 
-                {/* Placed PCB Modules */}
+                {/* Placed Physical UAEU PCB Modules */}
                 {circuit.modules
                   .filter((m) => m.instanceId !== draggingTile?.instanceId)
                   .map((mod) => {
@@ -762,48 +869,46 @@ export const App: React.FC = () => {
                     );
                   })}
 
-                {/* Active green magnetic edge-power seams (rendered cleanly across tile contact bridges) */}
+                {/* Active green magnetic edge-power contact indicators */}
                 <g pointerEvents="none">
                   {snapshot.activeSeams.map((seam) => {
                     const orig = cellOrigin(seam.fromCol, seam.fromRow);
                     if (seam.edge === 'right') {
-                      const sx = orig.x + TILE_SIZE - 2;
-                      const sy = orig.y + 84;
+                      const sx = orig.x + TILE_W - 1;
+                      const sy = orig.y + 140;
                       return (
                         <g key={`${seam.fromModule}-r-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx} y={sy} width={CELL_GAP + 4} height={32} rx={3} fill="#22c55e" />
-                          <rect x={sx + 2.5} y={sy + 5} width={CELL_GAP - 1} height={22} rx={1.5} fill="#dcfce7" />
+                          <rect x={sx} y={sy} width={CELL_GAP + 2} height={22} rx={2} fill="#22c55e" />
                         </g>
                       );
                     }
                     if (seam.edge === 'bottom') {
-                      const sx = orig.x + 84;
-                      const sy = orig.y + TILE_SIZE - 2;
+                      const sx = orig.x + 76;
+                      const sy = orig.y + TILE_H - 1;
                       return (
                         <g key={`${seam.fromModule}-b-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx} y={sy} width={32} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
-                          <rect x={sx + 5} y={sy + 2.5} width={22} height={CELL_GAP - 1} rx={1.5} fill="#dcfce7" />
+                          <rect x={sx} y={sy} width={28} height={CELL_GAP + 2} rx={2} fill="#22c55e" />
                         </g>
                       );
                     }
-                    const sx = orig.x + 84;
-                    const sy = orig.y - CELL_GAP - 2;
+                    const sx = orig.x + 76;
+                    const sy = orig.y - CELL_GAP - 1;
                     return (
                       <g key={`${seam.fromModule}-t-${seam.toModule}`} filter="url(#seam-glow)">
-                        <rect x={sx} y={sy} width={32} height={CELL_GAP + 4} rx={3} fill="#22c55e" />
-                        <rect x={sx + 5} y={sy + 2.5} width={22} height={CELL_GAP - 1} rx={1.5} fill="#dcfce7" />
+                        <rect x={sx} y={sy} width={28} height={CELL_GAP + 2} rx={2} fill="#22c55e" />
                       </g>
                     );
                   })}
                 </g>
 
-                {/* Curved stackable jumper wires */}
+                {/* Curved stackable jumper leads */}
                 <WireLayer
                   modules={circuit.modules}
                   wires={circuit.wires}
                   snapshot={snapshot}
                   dimWires={dimWires}
-                  boardPadding={BOARD_PADDING}
+                  boardPadX={BOARD_PAD_X}
+                  boardPadTop={BOARD_PAD_TOP}
                   cellGap={CELL_GAP}
                   activeWireStart={activeWireStart}
                   pointerPos={pointerPos}
@@ -846,7 +951,6 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Collapsible Logic Trace Strip */}
       <TraceStrip
         open={traceOpen}
         tracePins={tracePins}
@@ -856,13 +960,10 @@ export const App: React.FC = () => {
         onClearTrace={handleClearTrace}
       />
 
-      {/* Fixed-height bottom status rail (zero layout shift) */}
       <footer className="status-rail" role="status" aria-live="polite">
         <div className="status-left">{statusText}</div>
         <div className="status-right tabular">
-          <span>
-            {circuit.conflictMode === 'override' ? 'Wire overrides SW' : 'SW conflict mode'}
-          </span>
+          <span>{circuit.conflictMode === 'override' ? 'Wire overrides SW' : 'SW conflict mode'}</span>
           <span>{formatClockRate(activeHz)}</span>
           <span>
             {snapshot.poweredModules.size}/{circuit.modules.length} powered

@@ -32,20 +32,20 @@ export type ModuleCategory = 'power' | 'io' | 'gates' | 'msi' | 'sequential';
 export type SymbolKind =
   | 'power-clock'
   | 'dual-7seg'
-  | 'switch-pulser'
-  | 'led-bar'
+  | 'io-switches'
+  | 'io-buttons'
   | 'quad-and'
-  | 'quad-or'
   | 'quad-nand'
+  | 'quad-or'
   | 'quad-nor'
   | 'quad-xor'
   | 'quad-xnor'
   | 'hex-not'
-  | 'decoder-3to8'
-  | 'mux-8to1'
-  | 'adder-4bit'
   | 'dual-dff'
   | 'dual-jkff'
+  | 'dual-srlatch'
+  | 'comparator-4bit'
+  | 'adder-4bit'
   | 'counter-bcd'
   | 'counter-bin'
   | 'quad-tristate';
@@ -54,18 +54,32 @@ export interface PinSpec {
   id: string;
   label: string;
   dir: 'in' | 'out';
-  /** Normalized coordinates on a 200x200 module tile face */
+  /** Coordinates on the authentic 180x300 portrait UAEU tile face */
   x: number;
   y: number;
-  /** Local tactile slide switch attached to this input pin */
+  /** Local horizontal 0/1 slide switch attached to this input pin */
   hasSwitch?: boolean;
-  /** Default switch value when module is placed (0 or 1) */
+  /** Position of the local switch (defaults to right of jack for left-edge pins) */
+  switchX?: number;
+  switchY?: number;
+  /** Flip 0/1 visual labeling (e.g. B4 cascade inputs are labeled 1 0) */
+  switchReversed?: boolean;
+  /** Default switch value when module is placed */
   defaultSwitch?: 0 | 1;
-  /** Local status LED near this jack */
+  /** Local momentary tactile pushbutton attached to this input pin */
+  hasButton?: boolean;
+  buttonX?: number;
+  buttonY?: number;
+  /** Active-low button (default unpressed=1, pressed=0, e.g. SR latch / SET / RST / LOAD / CLEAR) */
+  buttonActiveLow?: boolean;
+  /** Local red SMD LED near this pin */
   hasLed?: boolean;
+  ledX?: number;
+  ledY?: number;
   /** Active-low overbar styling */
   inverted?: boolean;
-  /** Optional logical sub-group (e.g. 'G1', 'FF1', 'TENS') */
+  /** Optional silkscreen socket code (S1..S24) */
+  socketLabel?: string;
   group?: string;
 }
 
@@ -73,10 +87,11 @@ export interface ModuleSpec {
   id: ModuleId;
   code: string;
   name: string;
-  shortName: string;
+  pcbTitle: string;
+  pcbSubtitle: string;
   ic: string;
   category: ModuleCategory;
-  pcbColor: 'red' | 'white';
+  frameColor: 'red' | 'black';
   powerInEdges: PowerEdge[];
   powerOutEdges: PowerEdge[];
   symbolKind: SymbolKind;
@@ -84,7 +99,11 @@ export interface ModuleSpec {
   pins: PinSpec[];
 }
 
-export const CLOCK_FREQUENCIES = [0.5, 1, 2, 5, 10, 100, 1000, 10000] as const;
+/**
+ * Module 0 physical rotary dial (SW1):
+ * 0, 8, 9 = OFF; 1 = 0.5 Hz; 2 = 1 Hz; 3 = 2 Hz; 4 = 10 Hz; 5 = 100 Hz; 6 = 1 kHz; 7 = 10 kHz
+ */
+export const CLOCK_FREQUENCIES = [0, 0.5, 1, 2, 10, 100, 1000, 10000] as const;
 export type ClockFrequencyHz = (typeof CLOCK_FREQUENCIES)[number];
 
 export interface PlacedModule {
@@ -92,11 +111,11 @@ export interface PlacedModule {
   moduleId: ModuleId;
   col: number;
   row: number;
-  /** Switch values keyed by pinId (plus 'POWER' on Module 0, 'S0'..'S3' on A9) */
+  /** Switch values keyed by pinId (plus 'POWER' on Module 0, 'SW1'..'SW8' on A9) */
   switches: Record<string, 0 | 1>;
-  /** Momentary pushbutton pressed states (e.g. 'P0', 'P1' on A9) */
+  /** Momentary pushbutton pressed states (keyed by pinId or 'PB1'..'PB8' on Module 10) */
   buttons?: Record<string, boolean>;
-  /** Clock frequency in Hz for Module 0 */
+  /** Clock frequency in Hz for Module 0 (0 = OFF, 0.5..10000 Hz) */
   clockHz?: ClockFrequencyHz;
 }
 
@@ -144,6 +163,8 @@ export interface DualSevenSegReading {
   tensConflict: boolean;
   onesConflict: boolean;
   powered: boolean;
+  /** Individual 8 BCD input levels: [D2, C2, B2, A2, D1, C1, B1, A1] for the 8 SMD LEDs below the display */
+  ledBits: LogicLevel[];
 }
 
 export interface TraceSample {
@@ -164,9 +185,7 @@ export interface SimulationRuntime {
 export interface SimulationSnapshot {
   poweredModules: Set<string>;
   activeSeams: PowerSeam[];
-  /** Keyed by `${instanceId}:${pinId}` */
   pinLevels: Record<string, LogicLevel>;
-  /** Output levels computed per module before net merging */
   outputLevels: Record<string, LogicLevel>;
   conflicts: BusConflict[];
   settleIterations: number;

@@ -50,7 +50,7 @@ export const KitCaseDrawer: React.FC<KitCaseDrawerProps> = ({
         m.code.toLowerCase().includes(q) ||
         m.name.toLowerCase().includes(q) ||
         m.ic.toLowerCase().includes(q) ||
-        m.shortName.toLowerCase().includes(q)
+        m.pcbTitle.toLowerCase().includes(q)
       );
     });
   }, [query, activeTabIdx]);
@@ -125,7 +125,7 @@ export const KitCaseDrawer: React.FC<KitCaseDrawerProps> = ({
                 onClick={() => onAddModule(spec.id)}
                 title={`${spec.name} (${spec.ic}) — Click or drag to snap onto board`}
               >
-                <span className={`part-chip ${spec.pcbColor === 'red' ? 'part-chip--red' : ''}`}>{spec.code}</span>
+                <span className={`part-chip ${spec.frameColor === 'red' ? 'part-chip--red' : ''}`}>{spec.code}</span>
                 <span className="part-meta">
                   <span className="part-name">{spec.name}</span>
                   <span className="part-ic">{spec.ic}</span>

@@ -32,20 +32,6 @@ class UnionFind {
   }
 }
 
-/**
- * Resolves every pin's logic level across all connected jumper wire nets.
- *
- * - Wires are stackable: multiple wires sharing any jack merge into one electrical net.
- * - Powered module outputs drive their computed LogicLevel onto their net.
- * - Unpowered modules drive 'Z' on outputs and do not drive local switches.
- * - Local input slide switches:
- *   - In 'override' mode: plugging ANY jumper wire into an input jack overrides/bypasses
- *     that jack's local slide switch, so the wire (even if High-Z) governs the pin.
- *     Unwired input jacks with local switches read their local slide switch.
- *   - In 'conflict' mode: the local slide switch remains connected alongside plugged wires.
- *     If a wire drives 1 while the local switch is 0 (or vice versa), the net resolves to 'X'
- *     and is flagged as a BusConflict.
- */
 export function resolveNetlist(
   modules: PlacedModule[],
   wires: Wire[],
@@ -75,7 +61,6 @@ export function resolveNetlist(
     wiredPinSet.add(b);
   }
 
-  // Group all pins by net root
   const nets = new Map<
     string,
     Array<{
@@ -83,9 +68,9 @@ export function resolveNetlist(
       pinId: string;
       key: string;
       dir: 'in' | 'out';
-      hasSwitch: boolean;
+      hasLocalDriver: boolean;
       powered: boolean;
-      switchVal: 0 | 1;
+      localVal: 0 | 1;
     }>
   >();
 
@@ -100,14 +85,24 @@ export function resolveNetlist(
         list = [];
         nets.set(root, list);
       }
+      let hasLocalDriver = false;
+      let localVal: 0 | 1 = 0;
+      if (pin.hasSwitch) {
+        hasLocalDriver = true;
+        localVal = (mod.switches[pin.id] ?? pin.defaultSwitch ?? 0) as 0 | 1;
+      } else if (pin.hasButton) {
+        hasLocalDriver = true;
+        const pressed = Boolean(mod.buttons?.[pin.id]);
+        localVal = pin.buttonActiveLow ? (pressed ? 0 : 1) : pressed ? 1 : 0;
+      }
       list.push({
         instanceId: mod.instanceId,
         pinId: pin.id,
         key,
         dir: pin.dir,
-        hasSwitch: Boolean(pin.hasSwitch),
+        hasLocalDriver,
         powered,
-        switchVal: (mod.switches[pin.id] ?? pin.defaultSwitch ?? 0) as 0 | 1,
+        localVal,
       });
     }
   }
@@ -128,11 +123,11 @@ export function resolveNetlist(
         if (outVal !== 'Z') {
           activeDriverSources.push({ kind: 'output', label: m.key, val: outVal });
         }
-      } else if (m.dir === 'in' && m.hasSwitch) {
+      } else if (m.dir === 'in' && m.hasLocalDriver) {
         const isWired = wiredPinSet.has(m.key);
         if (!isWired || conflictMode === 'conflict') {
-          drivers.push(m.switchVal);
-          activeDriverSources.push({ kind: 'switch', label: `${m.key}(SW)`, val: m.switchVal });
+          drivers.push(m.localVal);
+          activeDriverSources.push({ kind: 'switch', label: `${m.key}(SW)`, val: m.localVal });
         }
       }
     }
@@ -143,7 +138,6 @@ export function resolveNetlist(
     }
 
     if (resolved === 'X') {
-      // Check if this 'X' comes from opposing 0/1 bus contention (as opposed to propagated X)
       const has0 = activeDriverSources.some((d) => d.val === 0);
       const has1 = activeDriverSources.some((d) => d.val === 1);
       if (has0 && has1) {
