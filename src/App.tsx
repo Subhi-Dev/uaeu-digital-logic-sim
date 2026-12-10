@@ -27,10 +27,10 @@ import { WIRE_HEX, WireLayer } from './components/WireLayer';
 
 const BOARD_COLS = 6;
 const BOARD_ROWS = 2;
-const CELL_GAP = 4;
-const BOARD_PAD_X = 36;
+const CELL_GAP = 1;
+const BOARD_PAD_X = 48;
 const BOARD_PAD_TOP = 64;
-const BOARD_PAD_BOTTOM = 30;
+const BOARD_PAD_BOTTOM = 34;
 
 const SVG_WIDTH = BOARD_PAD_X * 2 + BOARD_COLS * TILE_W + (BOARD_COLS - 1) * CELL_GAP;
 const SVG_HEIGHT = BOARD_PAD_TOP + BOARD_PAD_BOTTOM + BOARD_ROWS * TILE_H + (BOARD_ROWS - 1) * CELL_GAP;
@@ -646,11 +646,13 @@ export const App: React.FC = () => {
             <div
               className="magnetic-board-frame"
               style={{
-                maxWidth: SVG_WIDTH + 32,
-                padding: 16,
-                borderRadius: 22,
-                background: '#1c1e22',
-                border: '1px solid #101114',
+                maxWidth: SVG_WIDTH + 44,
+                padding: 22,
+                borderRadius: 28,
+                background: 'linear-gradient(160deg, #24272d 0%, #17191d 55%, #121317 100%)',
+                border: '1px solid #0b0c0e',
+                boxShadow:
+                  '0 24px 54px -16px rgba(22, 22, 20, 0.34), 0 6px 16px rgba(22, 22, 20, 0.16), inset 0 1px 0 rgba(255,255,255,0.08)',
               }}
             >
               <svg
@@ -662,8 +664,9 @@ export const App: React.FC = () => {
                   display: 'block',
                   width: '100%',
                   height: 'auto',
-                  borderRadius: 12,
+                  borderRadius: 16,
                   background: '#f7f8fa',
+                  boxShadow: 'inset 0 0 0 1px rgba(15,18,24,0.12)',
                 }}
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
@@ -678,25 +681,61 @@ export const App: React.FC = () => {
                 onDrop={handleBoardDrop}
               >
                 <defs>
-                  <linearGradient id="pcb-white-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f0f2f5" />
-                    <stop offset="100%" stopColor="#e6e9ee" />
+                  {/* Realistic matte white fiberglass PCB surface */}
+                  <linearGradient id="pcb-white-grad" x1="0" y1="0" x2="0.15" y2="1">
+                    <stop offset="0%" stopColor="#eff1f4" />
+                    <stop offset="50%" stopColor="#e9ecf0" />
+                    <stop offset="100%" stopColor="#e2e5ea" />
                   </linearGradient>
 
-                  <linearGradient id="board-ribbon-1" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.16" />
-                    <stop offset="50%" stopColor="#f472b6" stopOpacity="0.14" />
-                    <stop offset="100%" stopColor="#facc15" stopOpacity="0.16" />
+                  {/* 3D-printed / molded matte-black & crimson bumper shell gradients */}
+                  <linearGradient id="shell-black-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#2a2d33" />
+                    <stop offset="55%" stopColor="#1b1d21" />
+                    <stop offset="100%" stopColor="#121316" />
                   </linearGradient>
 
-                  <linearGradient id="board-ribbon-2" x1="1" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.13" />
-                    <stop offset="50%" stopColor="#34d399" stopOpacity="0.14" />
-                    <stop offset="100%" stopColor="#fb923c" stopOpacity="0.13" />
+                  <linearGradient id="shell-red-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#e24331" />
+                    <stop offset="55%" stopColor="#cf3222" />
+                    <stop offset="100%" stopColor="#ae2317" />
                   </linearGradient>
+
+                  {/* Machined brass banana socket radial sheen */}
+                  <radialGradient id="gold-socket-grad" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stopColor="#fae284" />
+                    <stop offset="50%" stopColor="#dcb139" />
+                    <stop offset="100%" stopColor="#9f7715" />
+                  </radialGradient>
+
+                  {/* Stamped steel SPDT slide-switch metallic gradient */}
+                  <linearGradient id="steel-switch-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#d4d9e0" />
+                    <stop offset="50%" stopColor="#aeb5bf" />
+                    <stop offset="100%" stopColor="#8d95a0" />
+                  </linearGradient>
+
+                  {/* Authentic delicate translucent rainbow ribbons matching 4717.jpg */}
+                  <linearGradient id="board-ribbon-1" x1="0" y1="0.8" x2="1" y2="0.2">
+                    <stop offset="0%" stopColor="#fde047" stopOpacity="0.18" />
+                    <stop offset="35%" stopColor="#f472b6" stopOpacity="0.16" />
+                    <stop offset="70%" stopColor="#818cf8" stopOpacity="0.15" />
+                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.16" />
+                  </linearGradient>
+
+                  <linearGradient id="board-ribbon-2" x1="0" y1="0.2" x2="1" y2="0.8">
+                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.14" />
+                    <stop offset="45%" stopColor="#60a5fa" stopOpacity="0.14" />
+                    <stop offset="80%" stopColor="#c084fc" stopOpacity="0.15" />
+                    <stop offset="100%" stopColor="#fb923c" stopOpacity="0.15" />
+                  </linearGradient>
+
+                  <filter id="wire-shadow-blur" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2.2" />
+                  </filter>
 
                   <filter id="seam-glow" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="2.5" result="blur" />
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -712,7 +751,7 @@ export const App: React.FC = () => {
                   </filter>
 
                   <filter id="led-glow-red" x="-80%" y="-80%" width="260%" height="260%">
-                    <feGaussianBlur stdDeviation="2.2" result="blur" />
+                    <feGaussianBlur stdDeviation="2.4" result="blur" />
                     <feMerge>
                       <feMergeNode in="blur" />
                       <feMergeNode in="SourceGraphic" />
@@ -728,50 +767,70 @@ export const App: React.FC = () => {
                   </filter>
                 </defs>
 
-                {/* Subtle background artwork matching the real UAEU white magnetic board (4717.jpg) */}
+                {/* Subtle background graphics matching the real UAEU white magnetic presentation board (4717.jpg) */}
                 <g pointerEvents="none">
-                  {/* Pastel flowing ribbon curves across the white magnetic board */}
+                  {/* Soft ambient edge vignette on white acrylic surface */}
+                  <rect x={0} y={0} width={SVG_WIDTH} height={SVG_HEIGHT} rx={16} fill="#f6f7f9" />
+
+                  {/* Delicate layered translucent rainbow ribbon loop (4717.jpg bottom-right sweep & curl) */}
                   <path
-                    d={`M 380,620 C 560,460 880,660 1120,420`}
+                    d={`M 360,660 C 560,590 790,480 950,380 C 1030,330 1125,380 1085,465 C 1040,560 885,540 935,445 C 975,370 1100,470 1170,560`}
                     fill="none"
                     stroke="url(#board-ribbon-1)"
-                    strokeWidth={34}
+                    strokeWidth={44}
                     strokeLinecap="round"
                   />
                   <path
-                    d={`M 480,680 C 740,520 960,310 1150,490`}
+                    d={`M 380,680 C 590,615 805,500 960,400 C 1025,355 1105,400 1070,475 C 1025,570 895,550 950,455`}
                     fill="none"
                     stroke="url(#board-ribbon-2)"
-                    strokeWidth={28}
+                    strokeWidth={22}
                     strokeLinecap="round"
                   />
-                  {/* Faint outline logic gate watermark on right side of board */}
-                  <g transform="translate(945, 535)" opacity={0.14} stroke="#64748b" strokeWidth={2.2} fill="none">
-                    <path d="M 0,0 L 32,0 A 26,26 0 0,1 32,52 L 0,52 Z" />
-                    <line x1={-28} y1={14} x2={0} y2={14} />
-                    <line x1={-28} y1={38} x2={0} y2={38} />
-                    <line x1={58} y1={26} x2={96} y2={26} />
+                  <path
+                    d={`M 450,695 C 670,635 840,535 1165,425`}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeOpacity="0.1"
+                    strokeWidth={8}
+                  />
+
+                  {/* Delicate line-art logic gate watermarks matching 4717.jpg */}
+                  <g transform="translate(975, 558)" opacity={0.18} stroke="#64748b" strokeWidth={2} fill="none">
+                    <path d="M 0,0 L 34,0 A 26,26 0 0,1 34,52 L 0,52 Z" />
+                    <line x1={-34} y1={14} x2={0} y2={14} />
+                    <line x1={-34} y1={38} x2={0} y2={38} />
+                    <line x1={60} y1={26} x2={112} y2={26} />
+                    <circle cx={-34} cy={14} r={2.8} fill="#f6f7f9" />
+                    <circle cx={-34} cy={38} r={2.8} fill="#f6f7f9" />
+                    <circle cx={112} cy={26} r={2.8} fill="#f6f7f9" />
+                  </g>
+                  <g transform="translate(995, 290)" opacity={0.12} stroke="#64748b" strokeWidth={1.8} fill="none">
+                    <path d="M 0,0 Q 14,22 0,44 L 22,44 Q 44,44 54,22 Q 44,0 22,0 Z" />
+                    <line x1={-24} y1={12} x2={5} y2={12} />
+                    <line x1={-24} y1={32} x2={5} y2={32} />
+                    <line x1={54} y1={22} x2={88} y2={22} />
                   </g>
 
-                  {/* "Digital Logic Design Lab" watermark across center of white board */}
+                  {/* "Design Lab" watermark positioned directly beneath Module 10 (exact 4717.jpg location) */}
                   <text
-                    x={695}
-                    y={415}
-                    fontSize={36}
+                    x={590}
+                    y={404}
+                    fontSize={38}
                     fontWeight={600}
                     fontFamily="'IBM Plex Sans', sans-serif"
-                    fill="#94a3b8"
-                    opacity={0.48}
-                    letterSpacing={-0.5}
+                    fill="#8b94a3"
+                    opacity={0.55}
+                    letterSpacing={-0.6}
                   >
                     Design Lab
                   </text>
 
-                  {/* Official UAEU Top-Right Board Header (exact match to 4717.jpg!) */}
-                  <g transform="translate(598, 12)">
-                    <rect x={0} y={0} width={88} height={38} fill="#d22626" />
+                  {/* Official UAEU Top-Right Board Header with Golden-Olive Seal Crest (exact match to 4717.jpg!) */}
+                  <g transform="translate(596, 12)">
+                    <rect x={0} y={0} width={86} height={38} fill="#d12229" />
                     <text
-                      x={44}
+                      x={43}
                       y={27}
                       textAnchor="middle"
                       fontSize={20}
@@ -782,64 +841,65 @@ export const App: React.FC = () => {
                     >
                       UAEU
                     </text>
-                    <rect x={88} y={0} width={186} height={38} fill="#e6e8ec" />
-                    <text x={98} y={17} fontSize={10.5} fontWeight={600} fill="#334155">
+                    <rect x={86} y={0} width={220} height={38} fill="#dfe2e7" />
+                    <text x={96} y={17} fontSize={10.5} fontWeight={600} fill="#2d333d">
                       جامعة الإمارات العربية المتحدة
                     </text>
-                    <text x={98} y={31} fontSize={9.5} fontWeight={500} fill="#475569">
+                    <text x={96} y={31} fontSize={9.5} fontWeight={500} fill="#475569">
                       United Arab Emirates University
                     </text>
+                    {/* UAEU Golden-Olive Circular Crest Emblem */}
+                    <g transform="translate(284, 19)">
+                      <circle cx={0} cy={0} r={12.5} fill="#b59449" opacity={0.22} stroke="#8f7332" strokeWidth={1.1} />
+                      <circle cx={0} cy={0} r={8.5} fill="none" stroke="#8f7332" strokeWidth={0.8} strokeDasharray="2 1.5" />
+                      <path d="M 0,-6 L 2.2,-1 L 6,0 L 2.2,2.5 L 3.2,6.5 L 0,4 L -3.2,6.5 L -2.2,2.5 L -6,0 L -2.2,-1 Z" fill="#8f7332" opacity={0.85} />
+                    </g>
                   </g>
 
                   {/* Curved black corner bolt ears matching the physical UAEU board bezel in 4717.jpg */}
-                  <g fill="#1c1e22">
-                    <path d="M 0,0 L 36,0 A 36,36 0 0,1 0,36 Z" />
-                    <path d={`M ${SVG_WIDTH},0 L ${SVG_WIDTH - 36},0 A 36,36 0 0,0 ${SVG_WIDTH},36 Z`} />
-                    <path d={`M 0,${SVG_HEIGHT} L 36,${SVG_HEIGHT} A 36,36 0 0,0 0,${SVG_HEIGHT - 36} Z`} />
+                  <g fill="#191b1f">
+                    <path d="M 0,0 L 42,0 A 42,42 0 0,1 0,42 Z" />
+                    <path d={`M ${SVG_WIDTH},0 L ${SVG_WIDTH - 42},0 A 42,42 0 0,0 ${SVG_WIDTH},42 Z`} />
+                    <path d={`M 0,${SVG_HEIGHT} L 42,${SVG_HEIGHT} A 42,42 0 0,0 0,${SVG_HEIGHT - 42} Z`} />
                     <path
-                      d={`M ${SVG_WIDTH},${SVG_HEIGHT} L ${SVG_WIDTH - 36},${SVG_HEIGHT} A 36,36 0 0,1 ${SVG_WIDTH},${SVG_HEIGHT - 36} Z`}
+                      d={`M ${SVG_WIDTH},${SVG_HEIGHT} L ${SVG_WIDTH - 42},${SVG_HEIGHT} A 42,42 0 0,1 ${SVG_WIDTH},${SVG_HEIGHT - 42} Z`}
                     />
                   </g>
                   {[
-                    [13, 13],
-                    [SVG_WIDTH - 13, 13],
-                    [13, SVG_HEIGHT - 13],
-                    [SVG_WIDTH - 13, SVG_HEIGHT - 13],
+                    [15, 15],
+                    [SVG_WIDTH - 15, 15],
+                    [15, SVG_HEIGHT - 15],
+                    [SVG_WIDTH - 15, SVG_HEIGHT - 15],
                   ].map(([bx, by], i) => (
                     <g key={i}>
-                      <circle cx={bx} cy={by} r={5.5} fill="#262930" stroke="#0c0d10" strokeWidth={1.1} />
-                      <circle cx={bx} cy={by} r={2.2} fill="#141518" />
+                      <circle cx={bx} cy={by} r={6.2} fill="#25282f" stroke="#0c0d10" strokeWidth={1.2} />
+                      <circle cx={bx} cy={by} r={2.6} fill="#111216" />
                     </g>
                   ))}
                 </g>
 
-                {/* Faint magnetic snap grid slots (only highlighted softly when dragging) */}
-                {Array.from({ length: BOARD_ROWS }).map((_, r) =>
-                  Array.from({ length: BOARD_COLS }).map((__, c) => {
-                    const { x, y } = cellOrigin(c, r);
-                    const isDropTarget =
-                      draggingTile !== null && draggingTile.targetCol === c && draggingTile.targetRow === r;
-                    const cx = x + TILE_W / 2;
-                    const cy = y + TILE_H / 2;
-                    return (
-                      <g key={`bay-${c}-${r}`}>
+                {/* Magnetic snap bays: invisible at rest (matching real clean white board), visible while dragging */}
+                {draggingTile !== null &&
+                  Array.from({ length: BOARD_ROWS }).map((_, r) =>
+                    Array.from({ length: BOARD_COLS }).map((__, c) => {
+                      const { x, y } = cellOrigin(c, r);
+                      const isDropTarget = draggingTile.targetCol === c && draggingTile.targetRow === r;
+                      return (
                         <rect
-                          x={x}
-                          y={y}
-                          width={TILE_W}
-                          height={TILE_H}
+                          key={`bay-${c}-${r}`}
+                          x={x + 2}
+                          y={y + 2}
+                          width={TILE_W - 4}
+                          height={TILE_H - 4}
                           rx={10}
-                          fill={isDropTarget ? 'rgba(37, 99, 235, 0.08)' : 'transparent'}
-                          stroke={isDropTarget ? '#2563eb' : 'rgba(15, 23, 42, 0.06)'}
+                          fill={isDropTarget ? 'rgba(37, 99, 235, 0.08)' : 'rgba(15, 23, 42, 0.02)'}
+                          stroke={isDropTarget ? '#2563eb' : 'rgba(15, 23, 42, 0.14)'}
                           strokeWidth={isDropTarget ? 2 : 1}
-                          strokeDasharray={isDropTarget ? '6 4' : 'none'}
+                          strokeDasharray="6 4"
                         />
-                        <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke="rgba(15, 23, 42, 0.08)" strokeWidth={1} pointerEvents="none" />
-                        <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke="rgba(15, 23, 42, 0.08)" strokeWidth={1} pointerEvents="none" />
-                      </g>
-                    );
-                  }),
-                )}
+                      );
+                    }),
+                  )}
 
                 {/* Placed Physical UAEU PCB Modules */}
                 {circuit.modules
@@ -869,33 +929,33 @@ export const App: React.FC = () => {
                     );
                   })}
 
-                {/* Active green magnetic edge-power contact indicators */}
+                {/* Subtle emerald magnetic contact micro-indicators right on conducting tile seams */}
                 <g pointerEvents="none">
                   {snapshot.activeSeams.map((seam) => {
                     const orig = cellOrigin(seam.fromCol, seam.fromRow);
                     if (seam.edge === 'right') {
                       const sx = orig.x + TILE_W - 1;
-                      const sy = orig.y + 140;
+                      const sy = orig.y + 143;
                       return (
                         <g key={`${seam.fromModule}-r-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx} y={sy} width={CELL_GAP + 2} height={22} rx={2} fill="#22c55e" />
+                          <rect x={sx} y={sy} width={CELL_GAP + 2} height={14} rx={1.5} fill="#22c55e" opacity={0.9} />
                         </g>
                       );
                     }
                     if (seam.edge === 'bottom') {
-                      const sx = orig.x + 76;
+                      const sx = orig.x + 81;
                       const sy = orig.y + TILE_H - 1;
                       return (
                         <g key={`${seam.fromModule}-b-${seam.toModule}`} filter="url(#seam-glow)">
-                          <rect x={sx} y={sy} width={28} height={CELL_GAP + 2} rx={2} fill="#22c55e" />
+                          <rect x={sx} y={sy} width={18} height={CELL_GAP + 2} rx={1.5} fill="#22c55e" opacity={0.9} />
                         </g>
                       );
                     }
-                    const sx = orig.x + 76;
+                    const sx = orig.x + 81;
                     const sy = orig.y - CELL_GAP - 1;
                     return (
                       <g key={`${seam.fromModule}-t-${seam.toModule}`} filter="url(#seam-glow)">
-                        <rect x={sx} y={sy} width={28} height={CELL_GAP + 2} rx={2} fill="#22c55e" />
+                        <rect x={sx} y={sy} width={18} height={CELL_GAP + 2} rx={1.5} fill="#22c55e" opacity={0.9} />
                       </g>
                     );
                   })}

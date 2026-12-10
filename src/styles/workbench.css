@@ -923,6 +923,15 @@ select {
   cursor: pointer;
 }
 
+.tile-eject {
+  opacity: 0;
+  transition: opacity 140ms var(--ease-ui);
+}
+
+.tile-group:hover .tile-eject {
+  opacity: 1;
+}
+
 /* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
   *,

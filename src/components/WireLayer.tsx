@@ -11,11 +11,11 @@ import {
   type WireColor,
 } from '../engine';
 
-export const WIRE_HEX: Record<WireColor, { main: string; highlight: string; dark: string }> = {
-  yellow: { main: '#f0c419', highlight: '#fef08a', dark: '#9a7808' },
-  green: { main: '#16a34a', highlight: '#86efac', dark: '#14532d' },
-  blue: { main: '#2563eb', highlight: '#93c5fd', dark: '#1e3a8a' },
-  red: { main: '#dc2626', highlight: '#fca5a5', dark: '#7f1d1d' },
+export const WIRE_HEX: Record<WireColor, { main: string; highlight: string; dark: string; boot: string }> = {
+  yellow: { main: '#f3cb1c', highlight: '#fef08a', dark: '#9c7c08', boot: '#eab308' },
+  green: { main: '#16a34a', highlight: '#86efac', dark: '#14532d', boot: '#15803d' },
+  blue: { main: '#2563eb', highlight: '#93c5fd', dark: '#1e3a8a', boot: '#1d4ed8' },
+  red: { main: '#dc2626', highlight: '#fca5a5', dark: '#7f1d1d', boot: '#b91c1c' },
 };
 
 export interface WireLayerProps {
@@ -48,18 +48,69 @@ export function getPinBoardPos(
   return { x: tileX + pin.x, y: tileY + pin.y };
 }
 
-function makeLeadCurve(x1: number, y1: number, x2: number, y2: number, idx: number): string {
+function computeLeadGeometry(x1: number, y1: number, x2: number, y2: number, idx: number) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const dist = Math.hypot(dx, dy);
-  // Natural supple lab jumper lead arc (matches the gentle looping yellow/green leads in 4717.jpg)
-  const arch = Math.min(82, Math.max(28, dist * 0.28)) + (idx % 4) * 8;
-  const fanX = (idx % 2 === 0 ? -1 : 1) * (10 + (idx % 3) * 8);
-  const cx1 = x1 + dx * 0.25 + fanX;
-  const cy1 = y1 + dy * 0.25 - arch * 0.45;
-  const cx2 = x2 - dx * 0.25 + fanX;
-  const cy2 = y2 - dy * 0.25 - arch * 0.45;
-  return `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
+  // Natural supple lab jumper loop mimicking 4717.jpg & vid_02.jpg
+  const arch = Math.min(92, Math.max(34, dist * 0.34)) + (idx % 4) * 14;
+  const spread = ((idx % 4) - 1.5) * 14;
+  const cx1 = x1 + dx * 0.22 + spread;
+  const cy1 = y1 + dy * 0.18 - arch * 0.52;
+  const cx2 = x2 - dx * 0.22 + spread * 0.7;
+  const cy2 = y2 - dy * 0.18 - arch * 0.52;
+
+  const angle1 = (Math.atan2(cy1 - y1, cx1 - x1) * 180) / Math.PI;
+  const angle2 = (Math.atan2(cy2 - y2, cx2 - x2) * 180) / Math.PI;
+
+  return {
+    path: `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`,
+    angle1,
+    angle2,
+  };
+}
+
+/** Realistic molded stackable 2mm banana plug boot (matching the yellow/green plug shrouds in 4717.jpg!) */
+function renderBananaBoot(
+  x: number,
+  y: number,
+  angleDeg: number,
+  palette: { main: string; highlight: string; dark: string; boot: string },
+  isStacked: boolean,
+  isHigh: boolean,
+) {
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${angleDeg})`} pointerEvents="none">
+      {/* Subtle 3D cast shadow on PCB */}
+      <rect x={-4} y={-3} width={15} height={9} rx={3} fill="rgba(15,18,24,0.28)" transform="translate(1.5, 2.5)" />
+      {/* Molded rectangular strain-relief collar pointing along wire tangent */}
+      <rect
+        x={-4.5}
+        y={-4.5}
+        width={14}
+        height={9}
+        rx={2.8}
+        fill={palette.boot}
+        stroke={palette.dark}
+        strokeWidth={1}
+      />
+      {/* Grip ribs on molded plug */}
+      <line x1={3.5} y1={-3.4} x2={3.5} y2={3.4} stroke={palette.dark} strokeWidth={0.75} opacity={0.65} />
+      <line x1={6.2} y1={-3.2} x2={6.2} y2={3.2} stroke={palette.dark} strokeWidth={0.75} opacity={0.65} />
+      {/* Glossy top ridge highlight */}
+      <line x1={-2} y1={-2.8} x2={7} y2={-2.8} stroke={palette.highlight} strokeWidth={1.1} opacity={0.7} strokeLinecap="round" />
+      {/* Stackable top socket bore */}
+      <circle
+        cx={0}
+        cy={0}
+        r={isStacked ? 3.5 : 2.8}
+        fill={palette.main}
+        stroke={palette.dark}
+        strokeWidth={0.9}
+      />
+      <circle cx={0} cy={0} r={1.5} fill={isHigh ? '#ffffff' : '#18191c'} opacity={isHigh ? 0.9 : 0.75} />
+    </g>
+  );
 }
 
 export const WireLayer: React.FC<WireLayerProps> = ({
@@ -86,20 +137,20 @@ export const WireLayer: React.FC<WireLayerProps> = ({
     pinWireCount.set(b, (pinWireCount.get(b) ?? 0) + 1);
   }
 
-  let previewPath: string | null = null;
+  let previewGeom: { path: string; angle1: number; angle2: number } | null = null;
   let previewStart: { x: number; y: number } | null = null;
   if (activeWireStart && pointerPos) {
     const startMod = modById.get(activeWireStart.instanceId);
     if (startMod) {
       previewStart = getPinBoardPos(startMod, activeWireStart.pinId, boardPadX, boardPadTop, cellGap);
       if (previewStart) {
-        previewPath = makeLeadCurve(previewStart.x, previewStart.y, pointerPos.x, pointerPos.y, 0);
+        previewGeom = computeLeadGeometry(previewStart.x, previewStart.y, pointerPos.x, pointerPos.y, 0);
       }
     }
   }
 
   return (
-    <g opacity={dimWires ? 0.26 : 0.96} style={{ transition: 'opacity 0.15s' }}>
+    <g opacity={dimWires ? 0.24 : 0.98} style={{ transition: 'opacity 0.15s' }}>
       {wires.map((wire, idx) => {
         const m1 = modById.get(wire.fromModule);
         const m2 = modById.get(wire.toModule);
@@ -108,15 +159,15 @@ export const WireLayer: React.FC<WireLayerProps> = ({
         const p2 = getPinBoardPos(m2, wire.toPin, boardPadX, boardPadTop, cellGap);
         if (!p1 || !p2) return null;
 
-        const path = makeLeadCurve(p1.x, p1.y, p2.x, p2.y, idx);
+        const geom = computeLeadGeometry(p1.x, p1.y, p2.x, p2.y, idx);
         const palette = WIRE_HEX[wire.color];
         const level: LogicLevel = snapshot.pinLevels[pinKey(wire.fromModule, wire.fromPin)] ?? 'Z';
         const isHigh = level === 1;
         const isConflict = level === 'X';
         const isZ = level === 'Z';
 
-        const stackA = pinWireCount.get(pinKey(wire.fromModule, wire.fromPin)) ?? 1;
-        const stackB = pinWireCount.get(pinKey(wire.toModule, wire.toPin)) ?? 1;
+        const stackA = (pinWireCount.get(pinKey(wire.fromModule, wire.fromPin)) ?? 1) > 1;
+        const stackB = (pinWireCount.get(pinKey(wire.toModule, wire.toPin)) ?? 1) > 1;
 
         return (
           <g
@@ -138,102 +189,78 @@ export const WireLayer: React.FC<WireLayerProps> = ({
             }
             onMouseLeave={() => onHoverWire(null)}
           >
-            {/* Wide hit area */}
-            <path d={path} fill="none" stroke="transparent" strokeWidth={14} strokeLinecap="round" />
+            {/* Generous hit path */}
+            <path d={geom.path} fill="none" stroke="transparent" strokeWidth={15} strokeLinecap="round" />
 
-            {/* Soft physical lead shadow on white PCB */}
+            {/* Soft physical 3D shadow cast onto the PCBs below */}
             <path
-              d={path}
+              d={geom.path}
               fill="none"
-              stroke="rgba(15, 18, 24, 0.26)"
-              strokeWidth={6}
+              stroke="rgba(15, 18, 24, 0.28)"
+              strokeWidth={6.5}
               strokeLinecap="round"
-              transform="translate(1.5, 4.5)"
+              transform="translate(2.5, 6.5)"
+              filter="url(#wire-shadow-blur)"
               pointerEvents="none"
             />
 
             {isConflict && (
               <path
-                d={path}
+                d={geom.path}
                 fill="none"
                 stroke="#f59e0b"
-                strokeWidth={8.5}
-                strokeOpacity={0.5}
+                strokeWidth={9}
+                strokeOpacity={0.55}
                 strokeLinecap="round"
                 pointerEvents="none"
               />
             )}
 
-            {/* Insulation outline */}
-            <path d={path} fill="none" stroke={palette.dark} strokeWidth={5} strokeLinecap="round" pointerEvents="none" />
+            {/* Outer dark jacket edge */}
+            <path d={geom.path} fill="none" stroke={palette.dark} strokeWidth={5.4} strokeLinecap="round" pointerEvents="none" />
 
-            {/* Main PVC jacket */}
+            {/* Glossy PVC wire jacket */}
             <path
-              d={path}
+              d={geom.path}
               fill="none"
               stroke={palette.main}
-              strokeWidth={3.5}
+              strokeWidth={3.8}
               strokeDasharray={isZ ? '6 4' : undefined}
               strokeLinecap="round"
               pointerEvents="none"
             />
 
-            {/* Specular sheen */}
+            {/* Specular cylindrical sheen */}
             <path
-              d={path}
+              d={geom.path}
               fill="none"
               stroke={palette.highlight}
-              strokeWidth={1}
-              strokeOpacity={isHigh ? 0.85 : 0.45}
+              strokeWidth={1.15}
+              strokeOpacity={isHigh ? 0.9 : 0.55}
               strokeLinecap="round"
+              transform="translate(-0.6, -0.7)"
               pointerEvents="none"
             />
 
-            {/* Molded stackable banana plug boots */}
-            <circle
-              cx={p1.x}
-              cy={p1.y}
-              r={stackA > 1 ? 6.4 : 5.4}
-              fill={palette.main}
-              stroke={palette.dark}
-              strokeWidth={1.4}
-              pointerEvents="none"
-            />
-            <circle cx={p1.x} cy={p1.y} r={2} fill={isHigh ? '#ffffff' : '#18191c'} pointerEvents="none" />
-
-            <circle
-              cx={p2.x}
-              cy={p2.y}
-              r={stackB > 1 ? 6.4 : 5.4}
-              fill={palette.main}
-              stroke={palette.dark}
-              strokeWidth={1.4}
-              pointerEvents="none"
-            />
-            <circle cx={p2.x} cy={p2.y} r={2} fill={isHigh ? '#ffffff' : '#18191c'} pointerEvents="none" />
+            {/* Molded stackable banana plug boots at both ends */}
+            {renderBananaBoot(p1.x, p1.y, geom.angle1, palette, stackA, isHigh)}
+            {renderBananaBoot(p2.x, p2.y, geom.angle2, palette, stackB, isHigh)}
           </g>
         );
       })}
 
-      {previewPath && previewStart && pointerPos && (
+      {previewGeom && previewStart && pointerPos && (
         <g pointerEvents="none">
           <path
-            d={previewPath}
+            d={previewGeom.path}
             fill="none"
             stroke={WIRE_HEX[activeWireColor].main}
             strokeWidth={3.8}
             strokeDasharray="6 4"
             strokeLinecap="round"
           />
-          <circle
-            cx={previewStart.x}
-            cy={previewStart.y}
-            r={5.5}
-            fill={WIRE_HEX[activeWireColor].main}
-            stroke="#18191c"
-            strokeWidth={1.4}
-          />
-          <circle cx={pointerPos.x} cy={pointerPos.y} r={4.5} fill={WIRE_HEX[activeWireColor].highlight} />
+          {renderBananaBoot(previewStart.x, previewStart.y, previewGeom.angle1, WIRE_HEX[activeWireColor], false, true)}
+          <circle cx={pointerPos.x} cy={pointerPos.y} r={4.5} fill={WIRE_HEX[activeWireColor].highlight} stroke={WIRE_HEX[activeWireColor].dark} strokeWidth={1} />
         </g>
       )}
     </g>
